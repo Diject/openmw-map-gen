@@ -10,11 +10,7 @@
 #include <MyGUI_RenderManager.h>
 #include <MyGUI_Window.h>
 
-#include <osg/Texture2D>
-
 #include <components/misc/strings/algorithm.hpp>
-
-#include <components/myguiplatform/myguitexture.hpp>
 
 #include <components/settings/values.hpp>
 
@@ -24,6 +20,9 @@
 #include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/windowmanager.hpp"
 #include "../mwbase/world.hpp"
+
+#include "../mwrender/characterpreview.hpp"
+#include "../mwrender/renderingmanager.hpp"
 
 #include "../mwworld/action.hpp"
 #include "../mwworld/class.hpp"
@@ -80,8 +79,7 @@ namespace MWGui
         }
     }
 
-    InventoryWindow::InventoryWindow(DragAndDrop& dragAndDrop, ItemTransfer& itemTransfer, osg::Group* parent,
-        Resource::ResourceSystem* resourceSystem)
+    InventoryWindow::InventoryWindow(DragAndDrop& dragAndDrop, ItemTransfer& itemTransfer)
         : WindowPinnableBase("openmw_inventory_window.layout")
         , mDragAndDrop(&dragAndDrop)
         , mItemTransfer(&itemTransfer)
@@ -91,13 +89,13 @@ namespace MWGui
         , mGuiMode(GM_Inventory)
         , mLastXSize(0)
         , mLastYSize(0)
-        , mPreview(std::make_unique<MWRender::InventoryPreview>(parent, resourceSystem, MWMechanics::getPlayer()))
+        , mPreview(MWBase::Environment::get().getWorld()->getRenderingManager()->createInventoryPreview(
+              MWMechanics::getPlayer()))
         , mTrading(false)
         , mUpdateNextFrame(false)
         , mPendingControllerAction(ControllerAction::None)
     {
-        mPreviewTexture
-            = std::make_unique<MyGUIPlatform::OSGTexture>(mPreview->getTexture(), mPreview->getTextureStateSet());
+        mPreviewTexture = mPreview->makeGuiTexture();
         mPreview->rebuild();
 
         mMainWidget->castType<MyGUI::Window>()->eventWindowChangeCoord
@@ -118,7 +116,8 @@ namespace MWGui
 
         mAvatarImage->eventMouseButtonClick += MyGUI::newDelegate(this, &InventoryWindow::onAvatarClicked);
         mAvatarImage->setRenderItemTexture(mPreviewTexture.get());
-        mAvatarImage->getSubWidgetMain()->_setUVSet(MyGUI::FloatRect(0.f, 0.f, 1.f, 1.f));
+        // The widget is Y-down, the RTT image is Y-up, so this UV is inverted
+        mAvatarImage->getSubWidgetMain()->_setUVSet(MyGUI::FloatRect(0.f, 1.f, 1.f, 0.f));
 
         getWidget(mItemView, "ItemView");
         mItemView->eventItemClicked += MyGUI::newDelegate(this, &InventoryWindow::onItemSelected);
@@ -157,6 +156,8 @@ namespace MWGui
         adjustPanes();
     }
 
+    InventoryWindow::~InventoryWindow() = default;
+
     void InventoryWindow::adjustPanes()
     {
         const float aspect = 0.5; // fixed aspect ratio for the avatar image
@@ -171,8 +172,6 @@ namespace MWGui
         mPtr = MWBase::Environment::get().getWorld()->getPlayerPtr();
         auto tradeModel = std::make_unique<TradeItemModel>(std::make_unique<InventoryItemModel>(mPtr), MWWorld::Ptr());
         mTradeModel = tradeModel.get();
-
-        mPtr.getClass().getInventoryStore(mPtr).setContListener(this);
 
         if (mSortModel) // reuse existing SortModel when possible to keep previous category/filter settings
             mSortModel->setSourceModel(std::move(tradeModel));
@@ -368,22 +367,7 @@ namespace MWGui
             if (mTrading || mPendingControllerAction == ControllerAction::Sell)
                 sellItem(nullptr, count);
             else if (mPendingControllerAction == ControllerAction::Use)
-            {
-                dragItem(nullptr, count);
-                if (item.mType == ItemStack::Type_Equipped)
-                {
-                    // Drop the item on the inventory background to unequip it.
-                    onBackgroundSelected();
-                }
-                else
-                {
-                    // Drop the item on the avatar to activate or equip it.
-                    onAvatarClicked(nullptr);
-                    // Drop any remaining items back in inventory. This is needed when clicking on a
-                    // stack of items; we only want to use the first item.
-                    onBackgroundSelected();
-                }
-            }
+                equipItem(count);
             else if (mPendingControllerAction == ControllerAction::Drop)
                 dropItem(nullptr, count);
             else if (MyGUI::InputManager::getInstance().isAltPressed()
@@ -480,6 +464,25 @@ namespace MWGui
             MWBase::Environment::get().getWindowManager()->getHud()->dropDraggedItem(0.5f, 0.5f);
     }
 
+    void InventoryWindow::equipItem(std::size_t count)
+    {
+        const ItemStack& item = mTradeModel->getItem(mSelectedItem);
+        ensureSelectedItemUnequipped(static_cast<int>(count));
+        // Disable the pick up sound as the item will be used immediately
+        mDragAndDrop->startDrag(mSelectedItem, mSortModel, mTradeModel, mItemView, count, false);
+        notifyContentChanged();
+
+        const bool wasEquipped = item.mType == ItemStack::Type_Equipped;
+        // Drop the item on the avatar to activate or equip it.
+        if (!wasEquipped)
+            onAvatarClicked(nullptr);
+
+        // Drop the item to unequip it or drop any remaining items back in inventory.
+        // This is needed when clicking on a stack of items; we only want to use the first item.
+        if (mDragAndDrop->mIsOnDragAndDrop)
+            mDragAndDrop->drop(mTradeModel, mItemView, wasEquipped);
+    }
+
     void InventoryWindow::updateItemView()
     {
         MWBase::Environment::get().getWindowManager()->updateSpellWindow();
@@ -552,9 +555,10 @@ namespace MWGui
     {
         const MyGUI::IntSize viewport = getPreviewViewportSize();
         mPreview->setViewport(viewport.width, viewport.height);
-        mAvatarImage->getSubWidgetMain()->_setUVSet(
-            MyGUI::FloatRect(0.f, 0.f, viewport.width / float(mPreview->getTextureWidth()),
-                viewport.height / float(mPreview->getTextureHeight())));
+        const float top = viewport.height / static_cast<float>(mPreview->getTextureHeight());
+        const float right = viewport.width / static_cast<float>(mPreview->getTextureWidth());
+        // The widget is Y-down, the RTT image is Y-up, so this UV is inverted
+        mAvatarImage->getSubWidgetMain()->_setUVSet(MyGUI::FloatRect(0.f, top, right, 0.f));
     }
 
     void InventoryWindow::onNameFilterChanged(MyGUI::EditBox* sender)
@@ -650,6 +654,17 @@ namespace MWGui
 
         std::unique_ptr<MWWorld::Action> action = ptr.getClass().use(ptr, force);
 
+        // An ingredient without effects cannot be consumed
+        // Don't finish draganddrop; the stack on cursor doesn't change
+        if (type == ESM::Ingredient::sRecordId && action->isNullAction())
+        {
+            if (isFromDragAndDrop)
+                mDragAndDrop->update();
+            return;
+        }
+
+        const bool isConsumable = type == ESM::Potion::sRecordId || type == ESM::Ingredient::sRecordId;
+
         MWWorld::InventoryStore& invStore = mPtr.getClass().getInventoryStore(mPtr);
         auto [eqSlots, canStack] = ptr.getClass().getEquipmentSlots(ptr);
         int useCount = isFromDragAndDrop ? static_cast<int>(mDragAndDrop->mDraggedCount) : ptr.getCellRef().getCount();
@@ -671,8 +686,8 @@ namespace MWGui
         if (isFromDragAndDrop)
         {
             // Feature: Don't finish draganddrop if potion or ingredient was used
-            if (type == ESM::Potion::sRecordId || type == ESM::Ingredient::sRecordId)
-                mDragAndDrop->update();
+            if (isConsumable)
+                mDragAndDrop->onItemConsumed();
             else if (!willEquip)
                 mDragAndDrop->drop(mTradeModel, mItemView);
             else
@@ -830,6 +845,13 @@ namespace MWGui
         if (playerStats.isParalyzed() || playerStats.getKnockedDown() || playerStats.isDead())
             return;
 
+        std::unique_ptr<MWWorld::Action> werewolfAction = object.getClass().getWerewolfRefusalAction(player);
+        if (werewolfAction)
+        {
+            werewolfAction->execute(player);
+            return;
+        }
+
         MWBase::Environment::get().getMechanicsManager()->itemTaken(player, object, MWWorld::Ptr(), count);
 
         // add to player inventory
@@ -932,14 +954,10 @@ namespace MWGui
         mPreview->rebuild();
     }
 
-    void InventoryWindow::itemAdded(const MWWorld::ConstPtr& item, int count)
+    void InventoryWindow::onInventoryUpdate(const MWWorld::Ptr& ptr)
     {
-        mUpdateNextFrame = true;
-    }
-
-    void InventoryWindow::itemRemoved(const MWWorld::ConstPtr& item, int count)
-    {
-        mUpdateNextFrame = true;
+        if (ptr == mPtr)
+            mUpdateNextFrame = true;
     }
 
     MyGUI::IntSize InventoryWindow::getPreviewViewportSize() const

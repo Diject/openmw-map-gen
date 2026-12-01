@@ -1,6 +1,9 @@
 #include "scriptscontainer.hpp"
 
+#include <cmath>
+
 #include "scripttracker.hpp"
+#include "util.hpp"
 
 #include <components/esm/luascripts.hpp>
 
@@ -205,15 +208,10 @@ namespace LuaUtil
                 using T = std::decay_t<decltype(variant)>;
                 if constexpr (std::is_same_v<T, UnloadedData>)
                 {
-                    const auto& conf = mLua.getConfiguration();
-                    if (scriptId >= 0 && static_cast<size_t>(scriptId) < conf.size())
+                    for (const ESM::LuaScript& script : variant.mScripts)
                     {
-                        const auto& path = conf[scriptId].mScriptPath;
-                        for (const ESM::LuaScript& script : variant.mScripts)
-                        {
-                            if (script.mScriptPath == path)
-                                return true;
-                        }
+                        if (script.mScriptId == scriptId)
+                            return true;
                     }
                     return false;
                 }
@@ -424,12 +422,15 @@ namespace LuaUtil
             return;
         }
         const auto& loadedData = std::get<LoadedData>(mData);
+        const double currentRealTime = getRealTime();
         std::map<int, std::vector<ESM::LuaTimer>> timers;
         auto saveTimerFn = [&](const Timer& timer, TimerType timerType) {
             if (!timer.mSerializable)
                 return;
             ESM::LuaTimer savedTimer;
             savedTimer.mTime = timer.mTime;
+            if (timerType == TimerType::REAL_TIME)
+                savedTimer.mTime = timer.mTime > currentRealTime ? (timer.mTime - currentRealTime) : 0.0;
             savedTimer.mType = timerType;
             savedTimer.mCallbackName = std::get<std::string>(timer.mCallback);
             savedTimer.mCallbackArgument = timer.mSerializedArg;
@@ -439,13 +440,13 @@ namespace LuaUtil
             saveTimerFn(timer, TimerType::SIMULATION_TIME);
         for (const Timer& timer : loadedData.mGameTimersQueue)
             saveTimerFn(timer, TimerType::GAME_TIME);
+        for (const Timer& timer : loadedData.mRealTimeTimersQueue)
+            saveTimerFn(timer, TimerType::REAL_TIME);
         data.mScripts.clear();
         for (auto& [scriptId, script] : loadedData.mScripts)
         {
             ESM::LuaScript savedScript;
-            // Note: We can not use `scriptPath(scriptId)` here because `save` can be called during
-            // evaluating "reloadlua" command when ScriptsConfiguration is already changed.
-            savedScript.mScriptPath = script.mPath;
+            savedScript.mScriptId = scriptId;
             if (script.mOnSave)
             {
                 try
@@ -475,10 +476,10 @@ namespace LuaUtil
             scripts[scriptId] = { initData, nullptr };
         for (const ESM::LuaScript& s : data.mScripts)
         {
-            std::optional<int> scriptId = cfg.findId(s.mScriptPath);
+            std::optional<int> scriptId = cfg.mapId(s.mScriptId);
             if (!scriptId)
             {
-                Log(Debug::Verbose) << "Ignoring " << mNamePrefix << "[" << s.mScriptPath << "]; script not registered";
+                Log(Debug::Verbose) << "Ignoring " << mNamePrefix << "[" << s.mScriptId << "]; script not registered";
                 continue;
             }
             auto it = scripts.find(*scriptId);
@@ -487,7 +488,7 @@ namespace LuaUtil
             else if (cfg.isCustomScript(*scriptId))
                 scripts[*scriptId] = { cfg[*scriptId].mInitializationData, &s };
             else
-                Log(Debug::Verbose) << "Ignoring " << mNamePrefix << "[" << s.mScriptPath
+                Log(Debug::Verbose) << "Ignoring " << mNamePrefix << "[" << cfg[*scriptId].mScriptPath
                                     << "]; this script is not allowed here";
         }
 
@@ -499,6 +500,7 @@ namespace LuaUtil
                 if (scriptInfo.mSavedData == nullptr)
                     continue;
                 ESM::LuaScript& script = container.mScripts.emplace_back(*scriptInfo.mSavedData);
+                script.mScriptId = scriptId;
                 if (!script.mData.empty())
                 {
                     try
@@ -549,17 +551,18 @@ namespace LuaUtil
             scripts[scriptId] = { initData, nullptr };
         for (const ESM::LuaScript& s : savedScripts)
         {
-            std::optional<int> scriptId = cfg.findId(s.mScriptPath);
-            auto it = scripts.find(*scriptId);
+            auto it = scripts.find(s.mScriptId);
             if (it != scripts.end())
                 it->second.mSavedData = &s;
-            else if (cfg.isCustomScript(*scriptId))
-                scripts[*scriptId] = { cfg[*scriptId].mInitializationData, &s };
+            else if (cfg.isCustomScript(s.mScriptId))
+                scripts[s.mScriptId] = { cfg[s.mScriptId].mInitializationData, &s };
         }
 
         mLua.protectedCall([&](LuaView& view) {
             data.mPublicInterfaces = sol::table(view.sol(), sol::create);
             addPackage("openmw.interfaces", makeReadOnly(data.mPublicInterfaces));
+
+            const double currentRealTime = getRealTime();
 
             for (const auto& [scriptId, scriptInfo] : scripts)
             {
@@ -591,7 +594,8 @@ namespace LuaUtil
                     timer.mCallback = savedTimer.mCallbackName;
                     timer.mSerializable = true;
                     timer.mScriptId = scriptId;
-                    timer.mTime = savedTimer.mTime;
+                    timer.mTime = savedTimer.mType == TimerType::REAL_TIME ? (currentRealTime + savedTimer.mTime)
+                                                                           : savedTimer.mTime;
 
                     try
                     {
@@ -604,6 +608,8 @@ namespace LuaUtil
 
                         if (savedTimer.mType == TimerType::GAME_TIME)
                             data.mGameTimersQueue.push_back(std::move(timer));
+                        else if (savedTimer.mType == TimerType::REAL_TIME)
+                            data.mRealTimeTimersQueue.push_back(std::move(timer));
                         else
                             data.mSimulationTimersQueue.push_back(std::move(timer));
                     }
@@ -617,6 +623,7 @@ namespace LuaUtil
 
         std::make_heap(data.mSimulationTimersQueue.begin(), data.mSimulationTimersQueue.end());
         std::make_heap(data.mGameTimersQueue.begin(), data.mGameTimersQueue.end());
+        std::make_heap(data.mRealTimeTimersQueue.begin(), data.mRealTimeTimersQueue.end());
 
         if (mTracker)
             mTracker->onLoad(*this);
@@ -667,6 +674,7 @@ namespace LuaUtil
                     variant.mEventHandlers.clear();
                     variant.mSimulationTimersQueue.clear();
                     variant.mGameTimersQueue.clear();
+                    variant.mRealTimeTimersQueue.clear();
                     variant.mPublicInterfaces.clear();
                 }
             },
@@ -705,7 +713,12 @@ namespace LuaUtil
         t.mArg = std::move(callbackArg);
         t.mSerializedArg = serialize(t.mArg, mSerializer);
         LoadedData& data = ensureLoaded();
-        insertTimer(type == TimerType::GAME_TIME ? data.mGameTimersQueue : data.mSimulationTimersQueue, std::move(t));
+
+        if (type == TimerType::REAL_TIME)
+            insertTimer(data.mRealTimeTimersQueue, std::move(t));
+        else
+            insertTimer(
+                type == TimerType::GAME_TIME ? data.mGameTimersQueue : data.mSimulationTimersQueue, std::move(t));
     }
 
     void ScriptsContainer::setupUnsavableTimer(
@@ -720,7 +733,12 @@ namespace LuaUtil
         getScript(t.mScriptId).mTemporaryCallbacks.emplace(mTemporaryCallbackCounter, std::move(callback));
         mTemporaryCallbackCounter++;
         LoadedData& data = ensureLoaded();
-        insertTimer(type == TimerType::GAME_TIME ? data.mGameTimersQueue : data.mSimulationTimersQueue, std::move(t));
+
+        if (type == TimerType::REAL_TIME)
+            insertTimer(data.mRealTimeTimersQueue, std::move(t));
+        else
+            insertTimer(
+                type == TimerType::GAME_TIME ? data.mGameTimersQueue : data.mSimulationTimersQueue, std::move(t));
     }
 
     void ScriptsContainer::callTimer(const Timer& t)
@@ -753,35 +771,39 @@ namespace LuaUtil
     {
         while (!timerQueue.empty() && timerQueue.front().mTime <= time)
         {
-            callTimer(timerQueue.front());
             std::pop_heap(timerQueue.begin(), timerQueue.end());
+            Timer timer = std::move(timerQueue.back());
             timerQueue.pop_back();
+            callTimer(timer);
         }
     }
 
-    void ScriptsContainer::processTimers(double simulationTime, double gameTime)
+    void ScriptsContainer::processTimers(double simulationTime, double gameTime, double realTime, bool isPaused)
     {
         mLua.protectedCall([&](LuaView& view) {
             LoadedData& data = ensureLoaded();
-            updateTimerQueue(data.mSimulationTimersQueue, simulationTime);
-            updateTimerQueue(data.mGameTimersQueue, gameTime);
+            if (!isPaused)
+            {
+                updateTimerQueue(data.mSimulationTimersQueue, simulationTime);
+                updateTimerQueue(data.mGameTimersQueue, gameTime);
+            }
+            updateTimerQueue(data.mRealTimeTimersQueue, realTime);
         });
     }
 
     static constexpr float instructionCountAvgCoef = 1.0f / 30; // averaging over approximately 30 frames
 
-    void ScriptsContainer::statsNextFrame()
+    float ScriptsContainer::decayedInstructionCount(const Script& script) const
     {
-        if (LoadedData* data = std::get_if<LoadedData>(&mData))
-        {
-            for (auto& [scriptId, script] : data->mScripts)
-            {
-                // The averaging formula is: averageValue = averageValue * (1-c) + newValue * c
-                script.mStats.mAvgInstructionCount *= 1 - instructionCountAvgCoef;
-                if (script.mStats.mAvgInstructionCount < 5)
-                    script.mStats.mAvgInstructionCount = 0; // speeding up converge to zero if newValue is zero
-            }
-        }
+        // averageValue = averageValue * (1-c) + newValue * c, once per frame. Frames the script
+        // sat out only decay it, so they fold into a single power instead of being walked.
+        constexpr float decayPerFrame = 1 - instructionCountAvgCoef;
+        const int64_t frames = mStatsFrame - script.mStatsFrame;
+        if (frames <= 0 || script.mStats.mAvgInstructionCount == 0)
+            return script.mStats.mAvgInstructionCount;
+        const float decay = frames == 1 ? decayPerFrame : std::pow(decayPerFrame, static_cast<float>(frames));
+        const float decayed = script.mStats.mAvgInstructionCount * decay;
+        return decayed < 5 ? 0 : decayed; // speeding up converge to zero if newValue is zero
     }
 
     void ScriptsContainer::addInstructionCount(int scriptId, int64_t instructionCount)
@@ -790,7 +812,12 @@ namespace LuaUtil
         {
             auto it = data->mScripts.find(scriptId);
             if (it != data->mScripts.end())
-                it->second.mStats.mAvgInstructionCount += instructionCount * instructionCountAvgCoef;
+            {
+                Script& script = it->second;
+                script.mStats.mAvgInstructionCount = decayedInstructionCount(script);
+                script.mStatsFrame = mStatsFrame;
+                script.mStats.mAvgInstructionCount += instructionCount * instructionCountAvgCoef;
+            }
         }
     }
 
@@ -830,12 +857,17 @@ namespace LuaUtil
         {
             for (auto& [id, script] : data->mScripts)
             {
-                stats[id].mAvgInstructionCount += script.mStats.mAvgInstructionCount;
+                stats[id].mAvgInstructionCount += decayedInstructionCount(script);
                 stats[id].mMemoryUsage += script.mStats.mMemoryUsage;
             }
         }
         for (auto& [id, mem] : mRemovedScriptsMemoryUsage)
             stats[id].mMemoryUsage += mem;
+    }
+
+    ScriptsContainerWeakPtr ScriptsContainer::getWeakPointer() const
+    {
+        return ScriptsContainerWeakPtr(mThis);
     }
 
     ScriptsContainer::Script::~Script()

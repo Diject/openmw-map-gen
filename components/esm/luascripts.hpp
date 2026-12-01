@@ -26,6 +26,7 @@ namespace ESM
         static constexpr Flags sMerge = 1ull << 3;
 
         static constexpr Flags sMenu = 1ull << 4; // start as a menu script
+        static constexpr Flags sLoad = 1ull << 5; // content loading script
 
         VFS::Path::Normalized mScriptPath;
         std::string mInitializationData; // Serialized Lua table. It is a binary data. Can contain '\0'.
@@ -73,10 +74,11 @@ namespace ESM
 
     struct LuaTimer
     {
-        enum class Type : bool
+        enum class Type : unsigned char
         {
             SIMULATION_TIME = 0,
             GAME_TIME = 1,
+            REAL_TIME = 2,
         };
 
         Type mType;
@@ -87,7 +89,7 @@ namespace ESM
 
     struct LuaScript
     {
-        VFS::Path::Normalized mScriptPath;
+        int32_t mScriptId;
         std::string mData; // Serialized Lua table. It is a binary data. Can contain '\0'.
         std::vector<LuaTimer> mTimers;
     };

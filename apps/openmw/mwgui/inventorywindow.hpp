@@ -4,20 +4,17 @@
 #include "mode.hpp"
 #include "windowpinnablebase.hpp"
 
-#include "../mwrender/characterpreview.hpp"
-#include "../mwworld/containerstore.hpp"
 #include "../mwworld/ptr.hpp"
 
 #include <components/misc/notnullptr.hpp>
 
-namespace osg
-{
-    class Group;
-}
+#include <osg/Vec2i>
 
-namespace Resource
+#include <memory>
+
+namespace MWRender
 {
-    class ResourceSystem;
+    class InventoryPreview;
 }
 
 namespace MWGui
@@ -34,11 +31,11 @@ namespace MWGui
     class ItemModel;
     class ItemTransfer;
 
-    class InventoryWindow : public WindowPinnableBase, public MWWorld::ContainerStoreListener
+    class InventoryWindow : public WindowPinnableBase
     {
     public:
-        explicit InventoryWindow(DragAndDrop& dragAndDrop, ItemTransfer& itemTransfer, osg::Group* parent,
-            Resource::ResourceSystem* resourceSystem);
+        explicit InventoryWindow(DragAndDrop& dragAndDrop, ItemTransfer& itemTransfer);
+        ~InventoryWindow() override;
 
         void onOpen() override;
 
@@ -69,8 +66,7 @@ namespace MWGui
 
         void setGuiMode(GuiMode mode);
 
-        void itemAdded(const MWWorld::ConstPtr& item, int count) override;
-        void itemRemoved(const MWWorld::ConstPtr& item, int count) override;
+        void onInventoryUpdate(const MWWorld::Ptr& ptr) override;
 
         /// Cycle to previous/next weapon
         void cycle(bool next);
@@ -144,6 +140,7 @@ namespace MWGui
         void dragItem(MyGUI::Widget* sender, std::size_t count);
         void transferItem(MyGUI::Widget* sender, std::size_t count);
         void dropItem(MyGUI::Widget* sender, std::size_t count);
+        void equipItem(std::size_t count);
 
         void onWindowResize(MyGUI::Window* sender);
         void onFilterChanged(MyGUI::Widget* sender);

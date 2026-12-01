@@ -190,8 +190,6 @@ namespace MWGui
         MWBase::Environment::get().getWindowManager()->setKeyFocusWidget(mCloseButton);
 
         setTitle(container.getClass().getName(container));
-
-        mPtr.getClass().getContainerStore(mPtr).setContListener(this);
     }
 
     void ContainerWindow::resetReference()
@@ -303,7 +301,8 @@ namespace MWGui
                     MWBase::Environment::get().getMechanicsManager()->notifyDied(ptr);
 
                     const ESM::RefId& script = ptr.getClass().getScript(ptr);
-                    if (!script.empty() && MWBase::Environment::get().getWorld()->getScriptsEnabled())
+                    if (!script.empty() && MWBase::Environment::get().getWorld()->getScriptsEnabled()
+                        && ptr.getRefData().isLocalScriptEnabled())
                     {
                         MWScript::InterpreterContext interpreterContext(&ptr.getRefData().getLocals(), ptr);
                         MWBase::Environment::get().getScriptManager()->run(script, interpreterContext);
@@ -312,7 +311,7 @@ namespace MWGui
                     // Clean up summoned creatures as well
                     auto& creatureMap = creatureStats.getSummonedCreatureMap();
                     for (const auto& creature : creatureMap)
-                        MWBase::Environment::get().getMechanicsManager()->cleanupSummonedCreature(ptr, creature.second);
+                        MWBase::Environment::get().getMechanicsManager()->cleanupSummonedCreature(creature.second);
                     creatureMap.clear();
 
                     // Check if we are a summon and inform our master we've bit the dust
@@ -323,7 +322,7 @@ namespace MWGui
                             const auto& summoner = package->getTarget();
                             auto& summons = summoner.getClass().getCreatureStats(summoner).getSummonedCreatureMap();
                             auto it = std::find_if(summons.begin(), summons.end(),
-                                [&](const auto& entry) { return entry.second == creatureStats.getActorId(); });
+                                [&](const auto& entry) { return entry.second == ptr.getCellRef().getRefNum(); });
                             if (it != summons.end())
                             {
                                 auto summon = *it;
@@ -410,13 +409,9 @@ namespace MWGui
         }
     }
 
-    void ContainerWindow::itemAdded(const MWWorld::ConstPtr& item, int count)
+    void ContainerWindow::onInventoryUpdate(const MWWorld::Ptr& ptr)
     {
-        mUpdateNextFrame = true;
-    }
-
-    void ContainerWindow::itemRemoved(const MWWorld::ConstPtr& item, int count)
-    {
-        mUpdateNextFrame = true;
+        if (ptr == mPtr)
+            mUpdateNextFrame = true;
     }
 }

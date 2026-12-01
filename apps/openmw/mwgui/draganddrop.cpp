@@ -1,5 +1,7 @@
 #include "draganddrop.hpp"
 
+#include <algorithm>
+
 #include <MyGUI_ControllerManager.h>
 #include <MyGUI_Gui.h>
 
@@ -26,8 +28,8 @@ namespace MWGui
     {
     }
 
-    void DragAndDrop::startDrag(
-        int index, SortFilterItemModel* sortModel, ItemModel* sourceModel, ItemView* sourceView, std::size_t count)
+    void DragAndDrop::startDrag(int index, SortFilterItemModel* sortModel, ItemModel* sourceModel, ItemView* sourceView,
+        std::size_t count, bool playSound)
     {
         mItem = sourceModel->getItem(index);
         mDraggedCount = count;
@@ -62,8 +64,11 @@ namespace MWGui
             mSourceSortModel = playerFilterModel;
         }
 
-        const ESM::RefId& sound = mItem.mBase.getClass().getUpSoundId(mItem.mBase);
-        MWBase::Environment::get().getWindowManager()->playSound(sound);
+        if (playSound)
+        {
+            const ESM::RefId& sound = mItem.mBase.getClass().getUpSoundId(mItem.mBase);
+            MWBase::Environment::get().getWindowManager()->playSound(sound);
+        }
 
         if (mSourceSortModel)
         {
@@ -92,10 +97,13 @@ namespace MWGui
         mSourceView->update();
     }
 
-    void DragAndDrop::drop(ItemModel* targetModel, ItemView* targetView)
+    void DragAndDrop::drop(ItemModel* targetModel, ItemView* targetView, bool playSound)
     {
-        const ESM::RefId& sound = mItem.mBase.getClass().getDownSoundId(mItem.mBase);
-        MWBase::Environment::get().getWindowManager()->playSound(sound);
+        if (playSound)
+        {
+            const ESM::RefId& sound = mItem.mBase.getClass().getDownSoundId(mItem.mBase);
+            MWBase::Environment::get().getWindowManager()->playSound(sound);
+        }
 
         // We can't drop a conjured item to the ground; the target container should always be the source container
         if (mItem.mFlags & ItemStack::Flag_Bound && targetModel != mSourceModel)
@@ -125,15 +133,34 @@ namespace MWGui
 
     void DragAndDrop::update()
     {
+        updateDraggedCount(mDraggedCount);
+    }
+
+    void DragAndDrop::onItemConsumed()
+    {
+        if (!mIsOnDragAndDrop || mDraggedCount == 0)
+            return;
+
+        updateDraggedCount(mDraggedCount - 1);
+    }
+
+    void DragAndDrop::updateDraggedCount(std::size_t desiredCount)
+    {
         if (!mIsOnDragAndDrop)
             return;
 
-        const unsigned count = mItem.mBase.getCellRef().getAbsCount();
-        if (count >= mDraggedCount)
+        const std::size_t physicalCount = mItem.mBase.getCellRef().getAbsCount();
+        const std::size_t draggedCount = std::min(desiredCount, physicalCount);
+        if (draggedCount == mDraggedCount)
             return;
 
-        mItem.mCount = count;
-        mDraggedCount = count;
+        mDraggedCount = draggedCount;
+        if (mDraggedCount == 0)
+        {
+            finish();
+            return;
+        }
+
         mDraggedWidget->setCount(static_cast<int>(mDraggedCount));
         mSourceSortModel->clearDragItems();
         mSourceSortModel->addDragItem(mItem.mBase, mDraggedCount);

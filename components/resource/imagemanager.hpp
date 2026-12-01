@@ -19,7 +19,7 @@ namespace Resource
 
     /// @brief Handles loading/caching of Images.
     /// @note May be used from any thread.
-    class ImageManager : public ResourceManager
+    class ImageManager : public ResourceManager<osg::ref_ptr<osg::Image>>
     {
     public:
         explicit ImageManager(const VFS::Manager* vfs, double expiryDelay);
@@ -36,7 +36,6 @@ namespace Resource
     private:
         osg::ref_ptr<osg::Image> mWarningImage;
         osg::ref_ptr<osgDB::Options> mOptions;
-        osg::ref_ptr<osgDB::Options> mOptionsNoFlip;
 
         ImageManager(const ImageManager&);
         void operator=(const ImageManager&);

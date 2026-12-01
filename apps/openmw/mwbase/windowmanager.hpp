@@ -112,7 +112,7 @@ namespace MWBase
 
         WindowManager() {}
 
-        virtual ~WindowManager() {}
+        virtual ~WindowManager() = default;
 
         /// @note This method will block until the video finishes playing
         /// (and will continually update the window while doing so)
@@ -192,6 +192,7 @@ namespace MWBase
 
         virtual void setCursorVisible(bool visible) = 0;
         virtual void setCursorActive(bool active) = 0;
+        virtual void setCursorInteractionEnabled(bool enabled) = 0;
         virtual void getMousePosition(int& x, int& y) = 0;
         virtual void getMousePosition(float& x, float& y) = 0;
         virtual void setDragDrop(bool dragDrop) = 0;
@@ -292,6 +293,15 @@ namespace MWBase
 
         virtual void changePointer(const std::string& name) = 0;
 
+        /// Registers a hardware cursor using a texture from the virtual filesystem.
+        virtual void createLuaCursor(const std::string& name, const std::string& path, int width, int height,
+            int hotspotX, int hotspotY, double rotation)
+            = 0;
+        virtual void removeLuaCursor(const std::string& name) = 0;
+        /// An empty name removes the override and restores widget-selected cursors.
+        virtual void setLuaCursorOverride(const std::string& name) = 0;
+        virtual std::string getCurrentCursorName() const = 0;
+
         virtual void setEnemy(const MWWorld::Ptr& enemy) = 0;
 
         virtual std::size_t getMessagesCount() const = 0;
@@ -384,6 +394,8 @@ namespace MWBase
 
         /// Same as viewer->getCamera()->getCullMask(), provided for consistency.
         virtual uint32_t getCullMask() = 0;
+
+        virtual void inventoryUpdated(const MWWorld::Ptr& ptr) const = 0;
 
         /// Return the window that should receive controller events
         virtual MWGui::WindowBase* getActiveControllerWindow() = 0;
