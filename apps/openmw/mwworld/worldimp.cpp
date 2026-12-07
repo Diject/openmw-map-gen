@@ -206,8 +206,8 @@ namespace MWWorld
         , mWeatherStore(std::make_unique<MWWorld::WeatherStore>())
         , mTimeManager(std::make_unique<DateTimeManager>())
         , mSky(true)
-        , mGodMode(false)
-        , mScriptsEnabled(true)
+        , mGodMode(true)
+        , mScriptsEnabled(false)
         , mDiscardMovements(true)
         , mUserDataPath(userDataPath)
         , mActivationDistanceOverride(activationDistanceOverride)
@@ -283,8 +283,8 @@ namespace MWWorld
         mLevitationEnabled = true;
         mTeleportEnabled = true;
 
-        mGodMode = false;
-        mScriptsEnabled = true;
+        mGodMode = true;
+        mScriptsEnabled = false;
         mSky = true;
 
         // Rebuild player
@@ -354,12 +354,14 @@ namespace MWWorld
             }
         }
 
-        // enable collision
-        if (!mPhysics->toggleCollisionMode())
+        // disable collision
+        if (mPhysics->toggleCollisionMode())
             mPhysics->toggleCollisionMode();
 
         MWBase::Environment::get().getWindowManager()->updatePlayer();
         mTimeManager->setup(mGlobalVariables);
+
+        mTimeManager->pause("MapExtractor");
 
         // Initial seed.
         mPrng.seed(mRandomSeed);
@@ -879,8 +881,11 @@ namespace MWWorld
     void World::changeToCell(
         const ESM::RefId& cellId, const ESM::Position& position, bool adjustPlayerPos, bool changeEvent)
     {
-        const MWWorld::Cell* destinationCell = getWorldModel().getCell(cellId).getCell();
+        MWWorld::CellStore* cellStore = &getWorldModel().getCell(cellId);
+        const MWWorld::Cell* destinationCell = cellStore->getCell();
         bool exteriorCell = destinationCell->isExterior();
+
+        Log(Debug::Info) << "Loading cell " << destinationCell->getDescription();
 
         mPhysics->clearQueuedMovement();
         mDiscardMovements = true;

@@ -239,7 +239,7 @@ namespace MWMechanics
         : mUpdatePlayer(true)
         , mClassSelected(false)
         , mRaceSelected(false)
-        , mAI(true)
+        , mAI(false)
     {
         // buildPlayer no longer here, needs to be done explicitly after all subsystems are up and running
     }

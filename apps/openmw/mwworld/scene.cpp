@@ -113,6 +113,10 @@ namespace
     void addObject(const MWWorld::Ptr& ptr, const MWWorld::World& world, const std::vector<ESM::RefNum>& pagedRefs,
         MWPhysics::PhysicsSystem& physics, MWRender::RenderingManager& rendering)
     {
+        // Do not add objects to the scene that do not participate in map image rendering
+        if (ptr.getClass().isItem(ptr) || ptr.getClass().isActor())
+            return;
+
         if (ptr.getRefData().getBaseNode() || physics.getActor(ptr))
         {
             Log(Debug::Warning) << "Warning: Tried to add " << ptr.getCellRef().getRefId() << " to the scene twice";
@@ -367,7 +371,7 @@ namespace MWWorld
     {
         if (mActiveCells.find(cell) == mActiveCells.end())
             return;
-        Log(Debug::Info) << "Unloading cell " << cell->getCell()->getDescription();
+        // Log(Debug::Info) << "Unloading cell " << cell->getCell()->getDescription();
 
         ListAndResetObjectsVisitor visitor;
 
@@ -434,7 +438,7 @@ namespace MWWorld
         assert(mActiveCells.find(&cell) == mActiveCells.end());
         mActiveCells.insert(&cell);
 
-        Log(Debug::Info) << "Loading cell " << cell.getCell()->getDescription();
+        // Log(Debug::Info) << "Loading cell " << cell.getCell()->getDescription();
 
         const int cellX = cell.getCell()->getGridX();
         const int cellY = cell.getCell()->getGridY();
@@ -953,7 +957,7 @@ namespace MWWorld
             return;
         }
 
-        Log(Debug::Info) << "Changing to interior";
+        // Log(Debug::Info) << "Changing to interior";
 
         auto navigatorUpdateGuard = mNavigator.makeUpdateGuard();
 
