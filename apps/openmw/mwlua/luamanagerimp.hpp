@@ -120,6 +120,10 @@ namespace MWLua
         {
             mEngineEvents.addToQueue(EngineEvents::OnNewExterior{ cell });
         }
+        void mapExtracted(MWWorld::CellStore& cell) override
+        {
+            mEngineEvents.addToQueue(EngineEvents::OnMapExtracted{ cell });
+        }
         void objectTeleported(const MWWorld::Ptr& ptr) override;
         void questUpdated(const ESM::RefId& questId, int stage) override;
         void uiModeChanged(const MWWorld::Ptr& arg) override;
