@@ -67,6 +67,13 @@ namespace MWRender
 
         osg::ref_ptr<osg::Texture2D> getMapTexture(int x, int y);
 
+        osg::ref_ptr<osg::Image> getMapImage(int x, int y);
+
+        float getCellImageScale() const;
+        osg::BoundingBox& getBoundingBox();
+        float getNorthAngle() const;
+        osg::Vec2f& getCenter();
+
         /// Return nullptr if the segment has no map texture yet.
         std::unique_ptr<MyGUI::ITexture> makeMapGuiTexture(int x, int y);
 
@@ -140,8 +147,10 @@ namespace MWRender
             std::uint8_t mLastRenderNeighbourFlags = 0;
             bool mHasFogState = false;
             osg::ref_ptr<osg::Texture2D> mMapTexture;
+            osg::ref_ptr<osg::Image> mMapImage;
             osg::ref_ptr<osg::Texture2D> mFogOfWarTexture;
             osg::ref_ptr<osg::Image> mFogOfWarImage;
+            osg::ref_ptr<osg::Camera> mCamera;
         };
 
         typedef std::map<std::pair<int, int>, MapSegment> SegmentMap;
@@ -165,11 +174,12 @@ namespace MWRender
         void requestInteriorMap(const MWWorld::CellStore* cell);
 
         void setupRenderToTexture(
-            int segmentX, int segmentY, float left, float top, const osg::Vec3d& upVector, float zmin, float zmax);
+            int segmentX, int segmentY, float left, float top, const osg::Vec3d& upVector, float zmin, float zmax, bool useRGBA);
 
         osg::BoundingBox mBounds;
         osg::Vec2f mCenter;
         bool mInterior;
+        float mScale;
 
         std::uint8_t getExteriorNeighbourFlags(int cellX, int cellY) const;
     };

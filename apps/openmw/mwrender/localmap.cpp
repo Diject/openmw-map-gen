@@ -4,6 +4,7 @@
 
 #include <osg/ComputeBoundsVisitor>
 #include <osg/Fog>
+#include <osg/Image>
 #include <osg/PolygonMode>
 #include <osg/Texture2D>
 
@@ -82,6 +83,7 @@ namespace MWRender
         , mCellDistance(Constants::CellGridRadius)
         , mAngle(0.f)
         , mInterior(false)
+        , mScale(1)
     {
         SceneUtil::FindByNameVisitor find("Scene Root");
         mRoot->accept(find);
@@ -167,16 +169,25 @@ namespace MWRender
     }
 
     void LocalMap::setupRenderToTexture(
-        int segmentX, int segmentY, float left, float top, const osg::Vec3d& upVector, float zmin, float zmax)
+        int segmentX, int segmentY, float left, float top, const osg::Vec3d& upVector, float zmin, float zmax, bool useRGBA = false)
     {
-        mLocalMapRTTs.emplace_back(
-            new LocalMapRenderToTexture(mSceneRoot, mMapResolution, mMapWorldSize, left, top, upVector, zmin, zmax));
+        int mapWorldSize = static_cast<int>(static_cast<float>(mMapWorldSize) / mScale);
+
+        auto rttNode = new LocalMapRenderToTexture(mSceneRoot, mMapResolution, mapWorldSize, left, top, upVector, zmin, zmax);
+        mLocalMapRTTs.emplace_back(rttNode);
 
         mRoot->addChild(mLocalMapRTTs.back());
 
         MapSegment& segment = mInterior ? mInteriorSegments[std::make_pair(segmentX, segmentY)]
                                         : mExteriorSegments[std::make_pair(segmentX, segmentY)];
         segment.mMapTexture = static_cast<osg::Texture2D*>(mLocalMapRTTs.back()->getColorTexture(nullptr));
+        if (useRGBA)
+            segment.mMapTexture->setInternalFormat(GL_RGBA);
+        segment.mCamera = static_cast<osg::Camera*>(mLocalMapRTTs.back()->getCamera(nullptr));
+        segment.mMapImage = new osg::Image;
+        segment.mMapImage->setPixelFormat(useRGBA ? GL_RGBA : GL_RGB);
+        segment.mMapImage->setDataType(GL_UNSIGNED_BYTE);
+        segment.mCamera->attach(osg::Camera::COLOR_BUFFER, segment.mMapImage);
     }
 
     void LocalMap::requestMap(const MWWorld::CellStore* cell)
@@ -221,12 +232,27 @@ namespace MWRender
 
     osg::ref_ptr<osg::Texture2D> LocalMap::getMapTexture(int x, int y)
     {
+        return osg::ref_ptr<osg::Texture2D>();
+        // auto& segments(mInterior ? mInteriorSegments : mExteriorSegments);
+        // SegmentMap::iterator found = segments.find(std::make_pair(x, y));
+        // if (found == segments.end())
+        //     return osg::ref_ptr<osg::Texture2D>();
+        // else
+        //     return found->second.mMapTexture;
+    }
+
+    osg::ref_ptr<osg::Image> LocalMap::getMapImage(int x, int y)
+    {
         auto& segments(mInterior ? mInteriorSegments : mExteriorSegments);
         SegmentMap::iterator found = segments.find(std::make_pair(x, y));
-        if (found == segments.end())
-            return osg::ref_ptr<osg::Texture2D>();
-        else
-            return found->second.mMapTexture;
+        if (found != segments.end())
+        {
+            auto image = found->second.mMapImage;
+            if (image != nullptr && image->data() != nullptr && image->t() > 0 && image->s() > 0)
+                return found->second.mMapImage;
+        }
+
+        return nullptr;
     }
 
     std::unique_ptr<MyGUI::ITexture> LocalMap::makeMapGuiTexture(int x, int y)
@@ -264,6 +290,7 @@ namespace MWRender
     void LocalMap::requestExteriorMap(const MWWorld::CellStore* cell, MapSegment& segment)
     {
         mInterior = false;
+        mScale = 1.f;
 
         const int x = cell->getCell()->getGridX();
         const int y = cell->getCell()->getGridY();
@@ -295,6 +322,26 @@ namespace MWRender
         osg::Vec3f dir = orient * osg::Vec3f(0, 1, 0);
         osg::Vec2f d(dir.x(), dir.y());
         return d;
+    }
+
+    float LocalMap::getCellImageScale() const
+    {
+        return mScale;
+    }
+
+    osg::BoundingBox& LocalMap::getBoundingBox()
+    {
+        return mBounds;
+    }
+
+    float LocalMap::getNorthAngle() const
+    {
+        return mAngle;
+    }
+
+    osg::Vec2f& LocalMap::getCenter()
+    {
+        return mCenter;
     }
 
     void LocalMap::requestInteriorMap(const MWWorld::CellStore* cell)
@@ -337,101 +384,42 @@ namespace MWRender
         // Do NOT change padding! This will break older savegames.
         // If the padding really needs to be changed, then it must be saved in the ESM::FogState and
         // assume the old (500) value as default for older savegames.
-        const float padding = 500.0f;
+        const float padding = Constants::InteriorMapPadding;
 
         // Apply a little padding
         mBounds.set(mBounds._min - osg::Vec3f(padding, padding, 0.f), mBounds._max + osg::Vec3f(padding, padding, 0.f));
+
+        float bbSizeX = std::abs(mBounds._max.x() - mBounds._min.x());
+        float bbSizeY = std::abs(mBounds._max.y() - mBounds._min.y());
+        float bbFullX = std::ceil(bbSizeX / mMapWorldSize) * mMapWorldSize;
+        float bbFullY = std::ceil(bbSizeY / mMapWorldSize) * mMapWorldSize;
+        mScale = std::min(bbFullX / bbSizeX, bbFullY / bbSizeY);
 
         float zMin = mBounds.zMin();
         float zMax = mBounds.zMax();
         mCenter = osg::Vec2f(mBounds.center().x(), mBounds.center().y());
 
-        // If there is fog state in the CellStore (e.g. when it came from a savegame) we need to do some checks
-        // to see if this state is still valid.
-        // Both the cell bounds and the NorthMarker rotation could be changed by the content files or exchanged models.
-        // If they changed by too much then parts of the interior might not be covered by the map anymore.
-        // The following code detects this, and discards the CellStore's fog state if it needs to.
-        int xOffset = 0;
-        int yOffset = 0;
-        if (const ESM::FogState* fog = cell->getFog())
-        {
-            if (std::abs(mAngle - fog->mNorthMarkerAngle) < osg::DegreesToRadians(5.f))
-            {
-                // Expand mBounds so the saved textures fit the same grid
-                if (fog->mBounds.mMinX < mBounds.xMin())
-                {
-                    mBounds.xMin() = fog->mBounds.mMinX;
-                }
-                else if (fog->mBounds.mMinX > mBounds.xMin())
-                {
-                    float diff = fog->mBounds.mMinX - mBounds.xMin();
-                    xOffset = static_cast<int>(std::ceil(diff / mMapWorldSize));
-                    mBounds.xMin() = fog->mBounds.mMinX - xOffset * mMapWorldSize;
-                }
-                if (fog->mBounds.mMinY < mBounds.yMin())
-                {
-                    mBounds.yMin() = fog->mBounds.mMinY;
-                }
-                else if (fog->mBounds.mMinY > mBounds.yMin())
-                {
-                    float diff = fog->mBounds.mMinY - mBounds.yMin();
-                    yOffset = static_cast<int>(std::ceil(diff / mMapWorldSize));
-                    mBounds.yMin() = fog->mBounds.mMinY - yOffset * mMapWorldSize;
-                }
-                if (fog->mBounds.mMaxX > mBounds.xMax())
-                    mBounds.xMax() = fog->mBounds.mMaxX;
-                if (fog->mBounds.mMaxY > mBounds.yMax())
-                    mBounds.yMax() = fog->mBounds.mMaxY;
-
-                if (xOffset != 0 || yOffset != 0)
-                    Log(Debug::Warning) << "Warning: expanding fog by " << xOffset << ", " << yOffset;
-
-                mAngle = fog->mNorthMarkerAngle;
-                mCenter.x() = fog->mCenterX;
-                mCenter.y() = fog->mCenterY;
-            }
-        }
-
         osg::Vec2f min(mBounds.xMin(), mBounds.yMin());
 
         osg::Quat cameraOrient(mAngle, osg::Vec3d(0, 0, -1));
 
-        auto segments = divideIntoSegments(mBounds, mMapWorldSize);
+        int mapWorldSize = static_cast<int>(static_cast<float>(mMapWorldSize) / mScale);
+
+        auto segments = divideIntoSegments(mBounds, mapWorldSize);
         for (int x = 0; x < segments.first; ++x)
         {
             for (int y = 0; y < segments.second; ++y)
             {
                 osg::Vec2f start
-                    = min + osg::Vec2f(static_cast<float>(mMapWorldSize * x), static_cast<float>(mMapWorldSize * y));
-                osg::Vec2f newcenter = start + osg::Vec2f(mMapWorldSize / 2.f, mMapWorldSize / 2.f);
+                    = min + osg::Vec2f(static_cast<float>(mapWorldSize * x), static_cast<float>(mapWorldSize * y));
+                osg::Vec2f newcenter = start + osg::Vec2f(mapWorldSize / 2.f, mapWorldSize / 2.f);
 
                 osg::Vec2f a = newcenter - mCenter;
                 osg::Vec3f rotatedCenter = cameraOrient * (osg::Vec3f(a.x(), a.y(), 0));
 
                 osg::Vec2f pos = osg::Vec2f(rotatedCenter.x(), rotatedCenter.y()) + mCenter;
 
-                setupRenderToTexture(x, y, pos.x(), pos.y(), osg::Vec3f(north.x(), north.y(), 0.f), zMin, zMax);
-
-                auto coords = std::make_pair(x, y);
-                MapSegment& segment = mInteriorSegments[coords];
-                if (!segment.mFogOfWarImage)
-                {
-                    bool loaded = false;
-                    if (const ESM::FogState* fog = cell->getFog())
-                    {
-                        auto match = std::find_if(
-                            fog->mFogTextures.begin(), fog->mFogTextures.end(), [&](const ESM::FogTexture& texture) {
-                                return texture.mX == x - xOffset && texture.mY == y - yOffset;
-                            });
-                        if (match != fog->mFogTextures.end())
-                        {
-                            segment.loadFogOfWar(*match);
-                            loaded = true;
-                        }
-                    }
-                    if (!loaded)
-                        segment.initFogOfWar();
-                }
+                setupRenderToTexture(x, y, pos.x(), pos.y(), osg::Vec3f(north.x(), north.y(), 0.f), zMin, zMax, true);
             }
         }
     }
@@ -727,7 +715,7 @@ namespace MWRender
         camera->setComputeNearFarMode(osg::Camera::DO_NOT_COMPUTE_NEAR_FAR);
         camera->setReferenceFrame(osg::Camera::ABSOLUTE_RF_INHERIT_VIEWPOINT);
         camera->setRenderTargetImplementation(osg::Camera::FRAME_BUFFER_OBJECT, osg::Camera::PIXEL_BUFFER_RTT);
-        camera->setClearColor(osg::Vec4(0.f, 0.f, 0.f, 1.f));
+        camera->setClearColor(osg::Vec4(0.f, 0.f, 0.f, 0.f));
         camera->setClearMask(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
         camera->setRenderOrder(osg::Camera::PRE_RENDER);
 
