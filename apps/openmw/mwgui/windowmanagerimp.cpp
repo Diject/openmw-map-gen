@@ -66,6 +66,7 @@
 #include "../mwbase/world.hpp"
 
 #include "../mwrender/localmap.hpp"
+#include "../mwrender/globalmap.hpp"
 #include "../mwrender/renderingmanager.hpp"
 #include "../mwrender/vismask.hpp"
 
@@ -2810,5 +2811,15 @@ namespace MWGui
     {
         for (const auto& window : mWindows)
             window->onInventoryUpdate(ptr);
+    }
+
+    MWRender::LocalMap* WindowManager::getLocalMapRenderer()
+    {
+        return mLocalMapRender.get();
+    }
+
+    MWRender::GlobalMap* WindowManager::getGlobalMapRenderer()
+    {
+        return mMap->getGlobalMapRenderer();
     }
 }

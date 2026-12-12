@@ -676,6 +676,8 @@ OMW::Engine::~Engine()
         mWindow = nullptr;
     }
 
+    mMapExtractor = nullptr;
+
     SDL_Quit();
 
     Log(Debug::Info) << "Quitting peacefully.";
@@ -1158,6 +1160,9 @@ void OMW::Engine::prepareEngine()
     mWindowManager->initUI();
     mLuaManager->initPostLoad();
 
+    mMapExtractor = std::make_unique<OMW::MapExtractor>(mWindowManager->getLocalMapRenderer(), mWindowManager->getGlobalMapRenderer());
+    mWorld->setMapExtractor(mMapExtractor.get());
+
     // scripts
     if (mCompileAll)
     {
@@ -1301,6 +1306,8 @@ void OMW::Engine::go()
             timeManager.setSimulationTime(timeManager.getSimulationTime() + dt);
             timeManager.setRenderingSimulationTime(timeManager.getRenderingSimulationTime() + dt);
         }
+
+        mMapExtractor->onFrame();
 
         if (stats)
         {

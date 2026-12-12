@@ -24,6 +24,7 @@
 #include "scene.hpp"
 #include "timestamp.hpp"
 #include "worldmodel.hpp"
+#include "../mapExtractor.hpp"
 
 namespace osg
 {
@@ -109,6 +110,7 @@ namespace MWWorld
         std::unique_ptr<MWWorld::WeatherManager> mWeatherManager;
         std::unique_ptr<MWWorld::DateTimeManager> mTimeManager;
         std::unique_ptr<ProjectileManager> mProjectileManager;
+        OMW::MapExtractor* mMapExtractor;
 
         bool mSky;
         bool mGodMode;
@@ -685,6 +687,9 @@ namespace MWWorld
         DateTimeManager* getTimeManager() override { return mTimeManager.get(); }
 
         void setActorActive(const MWWorld::Ptr& ptr, bool value) override;
+
+        void setMapExtractor(OMW::MapExtractor* mapExtractor) override;
+        OMW::MapExtractor* getMapExtractor() override;
     };
 }
 

@@ -1474,6 +1474,11 @@ namespace MWGui
         WindowBase::setActiveControllerWindow(active);
     }
 
+    MWRender::GlobalMap* MapWindow::getGlobalMapRenderer()
+    {
+        return mGlobalMapRender.get();
+    }
+
     // -------------------------------------------------------------------
 
     EditNoteDialog::EditNoteDialog()

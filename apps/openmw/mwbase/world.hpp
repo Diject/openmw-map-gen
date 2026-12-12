@@ -23,6 +23,8 @@
 
 #include "../mwrender/rendermode.hpp"
 
+#include "../mapExtractor.hpp"
+
 namespace osg
 {
     class Vec3f;
@@ -616,6 +618,9 @@ namespace MWBase
         virtual MWWorld::DateTimeManager* getTimeManager() = 0;
 
         virtual void setActorActive(const MWWorld::Ptr& ptr, bool value) = 0;
+
+        virtual void setMapExtractor(OMW::MapExtractor* mapExtractor) = 0;
+        virtual OMW::MapExtractor* getMapExtractor() = 0;
     };
 }
 

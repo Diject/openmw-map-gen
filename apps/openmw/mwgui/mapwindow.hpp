@@ -270,6 +270,8 @@ namespace MWGui
 
         std::string_view getWindowIdForLua() const override { return "Map"; }
 
+        MWRender::GlobalMap* getGlobalMapRenderer();
+
     protected:
         bool onControllerButtonEvent(const SDL_ControllerButtonEvent& arg) override;
         void setActiveControllerWindow(bool active) override;

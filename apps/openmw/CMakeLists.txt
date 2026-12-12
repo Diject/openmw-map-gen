@@ -1,5 +1,6 @@
 set(OPENMW_SOURCES
     engine.cpp
+    mapExtractor.cpp
     options.cpp
 )
 
@@ -11,6 +12,7 @@ set(OPENMW_RESOURCES
 set(OPENMW_HEADERS
     doc.hpp
     engine.hpp
+    mapExtractor.hpp
     options.hpp
     profile.hpp
 )

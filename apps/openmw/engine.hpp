@@ -11,6 +11,8 @@
 #include <components/settings/settings.hpp>
 #include <components/translation/translation.hpp>
 
+#include "mapExtractor.hpp"
+
 #include <osgViewer/Viewer>
 #include <osgViewer/ViewerEventHandlers>
 
@@ -166,6 +168,8 @@ namespace OMW
         std::vector<std::string> mGroundcoverFiles;
 
         std::unique_ptr<Stereo::Manager> mStereoManager;
+
+        std::unique_ptr<OMW::MapExtractor> mMapExtractor;
 
         bool mSkipMenu;
         bool mUseSound;

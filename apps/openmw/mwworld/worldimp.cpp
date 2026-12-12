@@ -221,6 +221,7 @@ namespace MWWorld
         , mPlayerTraveling(false)
         , mPlayerInJail(false)
         , mSpellPreloadTimer(0.f)
+        , mMapExtractor(nullptr)
     {
     }
 
@@ -886,6 +887,8 @@ namespace MWWorld
         bool exteriorCell = destinationCell->isExterior();
 
         Log(Debug::Info) << "Loading cell " << destinationCell->getDescription();
+
+        mMapExtractor->requestLocalMap(cellStore);
 
         mPhysics->clearQueuedMovement();
         mDiscardMovements = true;
@@ -3827,5 +3830,15 @@ namespace MWWorld
     {
         if (MWPhysics::Actor* const actor = mPhysics->getActor(ptr))
             actor->setActive(value);
+    }
+
+    void World::setMapExtractor(OMW::MapExtractor* mapExtractor)
+    {
+        mMapExtractor = mapExtractor;
+    }
+
+    OMW::MapExtractor* World::getMapExtractor()
+    {
+        return mMapExtractor;
     }
 }

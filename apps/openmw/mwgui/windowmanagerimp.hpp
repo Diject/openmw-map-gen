@@ -419,6 +419,9 @@ namespace MWGui
         std::vector<std::string_view> getAllWindowIds() const override;
         std::vector<std::string_view> getAllowedWindowIds(GuiMode mode) const override;
 
+        MWRender::LocalMap* getLocalMapRenderer();
+        MWRender::GlobalMap* getGlobalMapRenderer();
+
     private:
         unsigned int mOldUpdateMask;
         unsigned int mOldCullMask;
