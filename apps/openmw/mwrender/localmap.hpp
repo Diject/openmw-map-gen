@@ -118,6 +118,11 @@ namespace MWRender
 
         MyGUI::IntRect getInteriorGrid() const;
 
+        void setMapResolution(int resolution)
+        {
+            mMapResolution = resolution;
+        }
+
     private:
         osg::ref_ptr<osg::Group> mRoot;
         osg::ref_ptr<osg::Node> mSceneRoot;

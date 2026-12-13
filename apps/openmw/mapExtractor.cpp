@@ -16,6 +16,25 @@
 #include "mwphysics/raycasting.hpp"
 
 
+void clearDirectory(const std::filesystem::path& dir)
+{
+    if (!std::filesystem::exists(dir) || !std::filesystem::is_directory(dir))
+        return;
+
+    for (const auto& entry : std::filesystem::directory_iterator(dir))
+    {
+        if (entry.is_regular_file())
+        {
+            std::string ext = entry.path().extension().string();
+            if (ext == ".png" || ext == ".yaml")
+            {
+                std::filesystem::remove(entry.path());
+            }
+        }
+    }
+}
+
+
 namespace OMW
 {
     MapExtractor::MapExtractor(MWRender::LocalMap* localMap, MWRender::GlobalMap* globalMap)
@@ -33,6 +52,20 @@ namespace OMW
 
     void MapExtractor::start()
     {
+        std::filesystem::create_directories(mOptions->mLocalMapOutput);
+        std::filesystem::create_directories(mOptions->mWorldMapOutput);
+        std::filesystem::create_directories(mOptions->mTileMapOutput);
+        std::filesystem::create_directories(mOptions->mTempTileMapOutput);
+        mLocalMap->setMapResolution(mOptions->mLocalMapSize);
+
+        if (mOptions->mClearOutputDirs)
+        {
+            clearDirectory(mOptions->mLocalMapOutput);
+            clearDirectory(mOptions->mWorldMapOutput);
+            clearDirectory(mOptions->mTileMapOutput);
+            clearDirectory(mOptions->mTempTileMapOutput);
+        }
+
         mEnabled = true;
         mWaitFrames = 0;
     }
@@ -143,7 +176,8 @@ namespace OMW
 
         std::ostringstream filename;
         filename << "p(" << gridX << "," << gridY << ").png";
-        osgDB::writeImageFile(*previewImage, filename.str(), mOSGoptions.get());
+        osgDB::writeImageFile(*previewImage,
+            (mOptions->mTempTileMapOutput / Misc::StringUtils::stringToU8String(filename.str())).string(), mOSGoptions.get());
     }
 
 
@@ -159,11 +193,11 @@ namespace OMW
 
         std::ostringstream filename;
         filename << "(" << gridX << "," << gridY << ").png";
-        std::filesystem::path outputPath = filename.str();
+        osgDB::writeImageFile(*image,
+            (mOptions->mLocalMapOutput / Misc::StringUtils::stringToU8String(filename.str())).string(), mOSGoptions.get());
 
-        osgDB::writeImageFile(*image, outputPath.string(), mOSGoptions.get());
-
-        saveGlobalCellPreviewMap(cell, image, 8);
+        if (mOptions->mTilemapDownscaleFactor > 0)
+            saveGlobalCellPreviewMap(cell, image, mOptions->mTilemapDownscaleFactor);
 
         return true;
     }
@@ -171,7 +205,7 @@ namespace OMW
 
     void MapExtractor::saveLocalCellInfo(MWWorld::CellStore* cell, std::string& cellId, const int segmentsX, const int segmentsY)
     {
-        std::filesystem::path path = cellId + ".yaml";
+        std::filesystem::path path = mOptions->mLocalMapOutput / (Misc::StringUtils::stringToU8String(cellId) + u8".yaml");
         std::ofstream file(path);
 
         if (!file)
@@ -182,7 +216,7 @@ namespace OMW
         auto northAngle = mLocalMap->getNorthAngle();
         auto scale = mLocalMap->getCellImageScale();
 
-        const int segmentSize = 256;
+        const int segmentSize = mOptions->mLocalMapSize;
         const float cellSize = static_cast<float>(Constants::CellSizeInUnits);
         const float downscaledCellSize = cellSize / scale;
         
@@ -215,7 +249,7 @@ namespace OMW
     {
         auto grid = mLocalMap->getInteriorGrid();
 
-        const int segmentSize = 256;
+        const int segmentSize = mOptions->mLocalMapSize;
         const int segmentsX = grid.right + grid.left + 1;
         const int segmentsY = grid.bottom + grid.top + 1;
         const int fullWidth = segmentsX * segmentSize;
@@ -278,8 +312,8 @@ namespace OMW
         if (limit == 0)
             cellId = "_undefined_cell_";
 
-        std::string filename = cellId + ".png";
-        osgDB::writeImageFile(*fullImage, filename, mOSGoptions.get());
+        std::u8string filename = Misc::StringUtils::stringToU8String(cellId) + u8".png";
+        osgDB::writeImageFile(*fullImage, (mOptions->mLocalMapOutput / std::filesystem::u8path(filename)).string(), mOSGoptions.get());
 
         saveLocalCellInfo(cell, cellId, segmentsX, segmentsY);
 

@@ -1162,6 +1162,8 @@ void OMW::Engine::prepareEngine()
 
     mMapExtractor = std::make_unique<OMW::MapExtractor>(mWindowManager->getLocalMapRenderer(), mWindowManager->getGlobalMapRenderer());
     mWorld->setMapExtractor(mMapExtractor.get());
+    mMapExtractor->setOptions(mMapExtractorOptions);
+    mMapExtractor->start();
 
     // scripts
     if (mCompileAll)
@@ -1388,4 +1390,14 @@ void OMW::Engine::setSaveGameFile(const std::filesystem::path& savegame)
 void OMW::Engine::setRandomSeed(unsigned int seed)
 {
     mRandomSeed = seed;
+}
+
+void OMW::Engine::initMapExtractorOptions(boost::program_options::variables_map& variables)
+{
+    mMapExtractorOptions = new MapExtractor::MapExtractorOptions(variables);
+}
+
+OMW::MapExtractor::MapExtractorOptions* OMW::Engine::getMapExtractorOptions()
+{
+    return mMapExtractorOptions;
 }

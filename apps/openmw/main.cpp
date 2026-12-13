@@ -15,6 +15,8 @@
 
 #include <boost/program_options/variables_map.hpp>
 
+#include "mapExtractor.hpp"
+
 #if defined(_WIN32)
 #include <components/misc/windows.hpp>
 // makes __argc and __argv available on windows
@@ -128,6 +130,7 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
     }
     engine.addContentFile("builtin.omwscripts");
     std::set<std::string> contentDedupe{ "builtin.omwscripts" };
+    bool hasAdvWMapMod = false;
     for (const auto& contentFile : content)
     {
         if (!contentDedupe.insert(contentFile).second)
@@ -135,6 +138,9 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
             Log(Debug::Error) << "Content file specified more than once: " << contentFile << ". Aborting...";
             return false;
         }
+
+        if (contentFile == "Advanced World Map.omwscripts")
+            hasAdvWMapMod = true;
     }
 
     for (auto& file : content)
@@ -145,6 +151,20 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
         }
 
         engine.addContentFile(file);
+    }
+
+    engine.initMapExtractorOptions(variables);
+    if (hasAdvWMapMod)
+    {
+        for (const auto& dataDir : dataDirs)
+        {
+            std::filesystem::path contentPath = dataDir / Misc::StringUtils::stringToU8String("Advanced World Map.omwscripts");
+            if (std::filesystem::exists(contentPath))
+            {
+                engine.getMapExtractorOptions()->mAdvWMapModDir = dataDir;
+                break;
+            }
+        }
     }
 
     // StringsVector groundcover = variables["groundcover"].as<StringsVector>();

@@ -10,7 +10,11 @@
 
 #include "mwphysics/raycasting.hpp"
 
+#include <components/misc/strings/conversion.hpp>
+
 #include <osgDB/FileUtils>
+
+#include <boost/program_options/variables_map.hpp>
 
 
 namespace OMW
@@ -19,6 +23,47 @@ namespace OMW
     {
 
     public:
+        struct MapExtractorOptions
+        {
+            std::filesystem::path mWorldMapOutput;
+            std::filesystem::path mTileMapOutput;
+            std::filesystem::path mTempTileMapOutput;
+            std::filesystem::path mLocalMapOutput;
+            std::filesystem::path mAdvWMapModDir;
+            int mTilemapDownscaleFactor;
+            int mWorldMapPixelsPerCell;
+            int mWorldMapBorder;
+            int mLocalMapSize;
+            // bool mOverwriteMaps;
+            bool mClearTempData;
+            bool mClearOutputDirs;
+
+            MapExtractorOptions(boost::program_options::variables_map& programOptions)
+            {
+                if (programOptions.count("world-map-output"))
+                    mWorldMapOutput = std::filesystem::u8path(Misc::StringUtils::stringToU8String(programOptions["world-map-output"].as<std::string>()));
+                else
+                    mWorldMapOutput = std::filesystem::u8path(u8"textures/advanced_world_map/custom");
+
+                if (programOptions.count("local-map-output"))
+                    mLocalMapOutput = std::filesystem::u8path(Misc::StringUtils::stringToU8String(programOptions["local-map-output"].as<std::string>()));
+                else
+                    mLocalMapOutput = std::filesystem::u8path(u8"textures/advanced_world_map/local");
+
+                mTileMapOutput = mWorldMapOutput / u8"tilemap";
+                mTempTileMapOutput = mTileMapOutput / u8"temp";
+
+                mTilemapDownscaleFactor = programOptions["tilemap-downscale-factor"].as<int>();
+                mWorldMapPixelsPerCell = programOptions["world-map-pixelsPerCell"].as<int>();
+                mWorldMapBorder = programOptions["world-map-border"].as<int>();
+                mLocalMapSize = programOptions["local-map-size"].as<int>();
+                // mOverwriteMaps = programOptions["overwrite-maps"].as<bool>();
+                mClearTempData = programOptions["clear-temp-data"].as<bool>();
+                mClearOutputDirs = programOptions["clear-output-dirs"].as<bool>();
+            }
+        };
+
+
         MapExtractor(MWRender::LocalMap* localMap, MWRender::GlobalMap* globalMap);
 
         void start();
@@ -28,7 +73,19 @@ namespace OMW
 
         void requestLocalMap(MWWorld::CellStore* cell);
 
+
+        void setOptions(MapExtractorOptions* options)
+        {
+            mOptions = options;
+        }
+
+        MapExtractorOptions* getOptions()
+        {
+            return mOptions;
+        }
+
     private:
+        MapExtractorOptions* mOptions;
         bool mEnabled;
         bool mRequested;
         bool mDone;
