@@ -91,17 +91,21 @@ namespace OMW
     }
 
 
-    unsigned char MapExtractor::getHeightAdjustedAlpha(int gridX, int gridY, const MWPhysics::RayCastingInterface* rayCasting,
-        int mask, float cellSize, float padding, float step, float topLimit, float bottomLimit)
+    unsigned char MapExtractor::getHeightAdjustedAlpha(float x, float y, const MWPhysics::RayCastingInterface* rayCasting,
+        float padding, float step)
     {
+        const float topLimit = 20000.f;
+        const float bottomLimit = -2000.f;
+        constexpr int mask = MWPhysics::CollisionType_World | MWPhysics::CollisionType_HeightMap | MWPhysics::CollisionType_Door;
+
         unsigned char a = 0;
         const float limit = step * 2;
         for (float rx = padding; rx < limit; rx = rx + step)
         {
             for (float ry = padding; ry < limit; ry = ry + step)
             {
-                const float worldX = gridX * cellSize + rx;
-                const float worldY = gridY * cellSize + ry;
+                const float worldX = x + rx;
+                const float worldY = y + ry;
 
                 const MWPhysics::RayCastingResult rayRes = rayCasting->castRay(
                     osg::Vec3f(worldX, worldY, topLimit), osg::Vec3f(worldX, worldY, bottomLimit), mask);
@@ -129,29 +133,27 @@ namespace OMW
         const int origImageSize = image->s();
         const int imageSize = origImageSize / factor;
 
-        osg::Image* previewImage = new osg::Image();
+        osg::ref_ptr<osg::Image> previewImage = new osg::Image();
         previewImage->allocateImage(imageSize, imageSize, 1, GL_RGBA, GL_UNSIGNED_BYTE);
-        unsigned char* pData = previewImage->data();
 
         const auto rayCasting = MWBase::Environment::get().getWorld()->getRayCasting();
 
         const float cellSize = static_cast<float>(Constants::CellSizeInUnits);
+        const float pxToWorld = cellSize / imageSize;
         const float step = cellSize / static_cast<float>(imageSize * 2);
         const float padding = step / 2.f;
-        const float topLimit = 20000.f;
-        const float bottomLimit = -2000.f;
+        const float xOffset = static_cast<float>(gridX) * cellSize;
+        const float yOffset = static_cast<float>(gridY) * cellSize;
 
-        const int mask = MWPhysics::CollisionType_World | MWPhysics::CollisionType_HeightMap | MWPhysics::CollisionType_Door;
-
-        for (int x = 0; x < imageSize; x++)
+        for (int imX = 0; imX < imageSize; imX++)
         {
-            for (int y = 0; y < imageSize; y++)
+            for (int imY = 0; imY < imageSize; imY++)
             {
                 unsigned char r = 0, g = 0, b = 0;
                 unsigned char a = 0;
     
-                const int sx = x * factor;
-                const int sy = y * factor;
+                const int sx = imX * factor;
+                const int sy = imY * factor;
                 for (unsigned int px = sx; px < sx + factor; px++)
                 {
                     for (unsigned int py = sy; py < sy + factor; py++)
@@ -164,9 +166,11 @@ namespace OMW
                     }
                 }
 
-                a = getHeightAdjustedAlpha(gridX, gridY, rayCasting, mask, cellSize, padding, step, topLimit, bottomLimit);
+                const float xPos = xOffset + imX * pxToWorld;
+                const float yPos = yOffset + imY * pxToWorld;
+                a = getHeightAdjustedAlpha(xPos, yPos, rayCasting, padding, step);
                 
-                unsigned char* px = pData + (y * imageSize + x) * 4;
+                unsigned char* px = previewImage->data(imX, imY);
                 px[0] = r;
                 px[1] = g;
                 px[2] = b;

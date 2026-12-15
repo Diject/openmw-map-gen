@@ -100,8 +100,8 @@ namespace OMW
         MWWorld::CellStore* mCell;
 
         bool saveCellTexture(MWWorld::CellStore* cell);
-        unsigned char getHeightAdjustedAlpha(int gridX, int gridY, const MWPhysics::RayCastingInterface* rayCasting,
-            int mask, float cellSize, float padding, float step, float topLimit, float bottomLimit);
+        unsigned char getHeightAdjustedAlpha(float x, float y, const MWPhysics::RayCastingInterface* rayCasting,
+            float padding, float step);
         void saveGlobalCellPreviewMap(MWWorld::CellStore* cell, osg::Image* image, const unsigned int factor);
         bool saveGlobalCellTexture(MWWorld::CellStore* cell);
         void saveLocalCellInfo(MWWorld::CellStore* cell, std::string& cellId, const int segmentsX, const int segmentsY);
