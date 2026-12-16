@@ -37,6 +37,7 @@ namespace OMW
             // bool mOverwriteMaps;
             bool mClearTempData;
             bool mClearOutputDirs;
+            bool mInteriorSingleImage;
 
             MapExtractorOptions(boost::program_options::variables_map& programOptions)
             {
@@ -60,6 +61,7 @@ namespace OMW
                 // mOverwriteMaps = programOptions["overwrite-maps"].as<bool>();
                 mClearTempData = programOptions["clear-temp-data"].as<bool>();
                 mClearOutputDirs = programOptions["clear-output-dirs"].as<bool>();
+                mInteriorSingleImage = programOptions["interior-single-image"].as<bool>();
             }
         };
 

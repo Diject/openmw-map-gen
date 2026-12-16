@@ -122,6 +122,9 @@ namespace OpenMW
         addOption("local-map-size", bpo::value<int>()->default_value(256),
             "size of local map images in pixels. Default: 256");
 
+        addOption("interior-single-image", bpo::value<bool>()->implicit_value(true)->default_value(false),
+            "save each interior map as a single image instead of splitting it into local-map-size chunks");
+
         return desc;
     }
 }
