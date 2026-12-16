@@ -82,6 +82,8 @@ namespace OMW
         mGlobalMap->buildImage(64 / mOptions->mWorldMapPixelsPerCell);
         mWorldRequested = true;
 
+        buildAndSaveTilemapTexture();
+
         mEnabled = true;
         mWaitFrames = 0;
     }
@@ -621,6 +623,67 @@ namespace OMW
         }
 
         file.close();
+    }
+
+
+    void MapExtractor::buildAndSaveTilemapTexture()
+    {
+        if (mOptions->mTilemapDownscaleFactor <= 0)
+            return;
+
+        const int pixelsPerCell = mOptions->mLocalMapSize / mOptions->mTilemapDownscaleFactor;
+        const int minX = mGlobalMap->mMinX;
+        const int minY = mGlobalMap->mMinY;
+        const int maxX = mGlobalMap->mMaxX;
+        const int maxY = mGlobalMap->mMaxY;
+        const int width = (maxX - minX + 1) * pixelsPerCell;
+        const int height = (maxY - minY + 1) * pixelsPerCell;
+        const auto waterColor = mGlobalMap->mWaterColor;
+        unsigned char waterColorArr[4] = {
+            static_cast<unsigned char>(waterColor.r() * 255),
+            static_cast<unsigned char>(waterColor.g() * 255),
+            static_cast<unsigned char>(waterColor.b() * 255),
+            0
+        };
+
+        osg::ref_ptr<osg::Image> image = new osg::Image();
+        image->allocateImage(width, height, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+
+        fillImageBlock(image, waterColorArr, 0, width, 0, height);
+
+        for (int grx = minX; grx <= maxX; grx++)
+        {
+            for (int gry = minY; gry <= maxY; gry++)
+            {
+                std::ostringstream filename;
+                filename << "p(" << grx << "," << gry << ").png";
+                std::filesystem::path path = mOptions->mTempTileMapOutput / Misc::StringUtils::stringToU8String(filename.str());
+                
+                if (!std::filesystem::exists(path))
+                    continue;
+
+                osg::ref_ptr<osg::Image> pImage = osgDB::readImageFile(path.string());
+                if (pImage == nullptr || pImage->s() != pixelsPerCell || pImage->t() != pixelsPerCell)
+                    continue;
+
+                for (int x = 0; x < pixelsPerCell; x++)
+                {
+                    for (int y = 0; y < pixelsPerCell; y++)
+                    {
+                        const auto dest = image->data((grx - minX) * pixelsPerCell + x, (gry - minY) * pixelsPerCell + y);
+                        const auto sr = pImage->data(x, y);
+                        memcpy(dest, sr, 4 * sizeof(unsigned char));
+                    }
+                }
+            }
+        }
+
+        osgDB::writeImageFile(*image, (mOptions->mTileMapOutput / u8"map.png").string(), mOSGoptions.get());
+
+        std::list<std::string> blockFiles = {};
+        saveWorldMapTextureBlocks(image, mOptions->mTileMapOutput, pixelsPerCell, &blockFiles);
+
+        saveWorldMapInfo(mOptions->mTileMapOutput, &blockFiles);
     }
 
 

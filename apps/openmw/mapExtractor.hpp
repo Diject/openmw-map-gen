@@ -107,6 +107,7 @@ namespace OMW
             const int pixelsPerCell, std::list<std::string>* fileNames);
         void drawWorldMapTextureOutline();
         void saveWorldMapInfo(const std::filesystem::path& dir, std::list<std::string>* fileNames);
+        void buildAndSaveTilemapTexture();
         bool saveCellTexture(MWWorld::CellStore* cell);
         unsigned char getHeightAdjustedAlpha(float x, float y, const MWPhysics::RayCastingInterface* rayCasting,
             float padding, float step);
