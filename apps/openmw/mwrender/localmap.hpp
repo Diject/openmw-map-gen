@@ -58,7 +58,7 @@ namespace MWRender
          * Request a map render for the given cell. Render textures will be immediately created and can be retrieved
          * with the getMapTexture function.
          */
-        void requestMap(const MWWorld::CellStore* cell);
+        bool requestMap(const MWWorld::CellStore* cell);
 
         void addCell(MWWorld::CellStore* cell);
         void removeExteriorCell(int x, int y);
@@ -176,7 +176,7 @@ namespace MWRender
         const osg::Vec2f rotatePoint(const osg::Vec2f& point, const osg::Vec2f& center, const float angle) const;
 
         void requestExteriorMap(const MWWorld::CellStore* cell, MapSegment& segment);
-        void requestInteriorMap(const MWWorld::CellStore* cell);
+        bool requestInteriorMap(const MWWorld::CellStore* cell);
 
         void setupRenderToTexture(
             int segmentX, int segmentY, float left, float top, const osg::Vec3d& upVector, float zmin, float zmax, bool useRGBA);

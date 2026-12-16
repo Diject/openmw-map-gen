@@ -26,6 +26,7 @@
 #include <components/settings/values.hpp>
 #include <components/stereo/multiview.hpp>
 
+#include "../mwbase/world.hpp"
 #include "../mwbase/environment.hpp"
 #include "../mwbase/windowmanager.hpp"
 
@@ -189,12 +190,11 @@ namespace MWRender
         segment.mCamera->attach(osg::Camera::COLOR_BUFFER, segment.mMapImage);
     }
 
-    void LocalMap::requestMap(const MWWorld::CellStore* cell)
+    bool LocalMap::requestMap(const MWWorld::CellStore* cell)
     {
         if (!cell->isExterior())
         {
-            requestInteriorMap(cell);
-            return;
+            return requestInteriorMap(cell);
         }
 
         int cellX = cell->getCell()->getGridX();
@@ -204,9 +204,10 @@ namespace MWRender
         const std::uint8_t neighbourFlags = getExteriorNeighbourFlags(cellX, cellY);
         if (segment.mLastRenderNeighbourFlags != 0
             && (segment.mLastRenderNeighbourFlags & neighbourFlags) == neighbourFlags)
-            return;
+            return false;
         requestExteriorMap(cell, segment);
         segment.mLastRenderNeighbourFlags = neighbourFlags;
+        return true;
     }
 
     void LocalMap::addCell(MWWorld::CellStore* cell)
@@ -343,7 +344,7 @@ namespace MWRender
         return mCenter;
     }
 
-    void LocalMap::requestInteriorMap(const MWWorld::CellStore* cell)
+    bool LocalMap::requestInteriorMap(const MWWorld::CellStore* cell)
     {
         osg::ComputeBoundsVisitor computeBoundsVisitor;
         computeBoundsVisitor.setTraversalMask(Mask_Scene | Mask_Terrain | Mask_Object | Mask_Static);
@@ -351,10 +352,72 @@ namespace MWRender
 
         osg::BoundingBox bounds = computeBoundsVisitor.getBoundingBox();
 
+        const float obbSizeX = std::abs(bounds._max.x() - bounds._min.x());
+        const float obbSizeY = std::abs(bounds._max.y() - bounds._min.y());
+        std::set<std::pair<int, int>> occupied;
+        bool hasBigBlock = false;
+
+        if (obbSizeX > 16384 || obbSizeY > 16384)
+        {
+            hasBigBlock = true;
+
+            const auto rayCasting = MWBase::Environment::get().getWorld()->getRayCasting();
+            std::map<int, bool> occupiedY = {};
+            const float step = 256.f;
+            const float topLimit = bounds._max.z() + 32.f;
+            const float bottomLimit = bounds._min.z() - 32.f;
+            constexpr int mask = MWPhysics::CollisionType_World | MWPhysics::CollisionType_Door;
+    
+            float minX = FLT_MAX, maxX = FLT_MIN , minY = FLT_MAX, maxY = FLT_MIN;
+            bool hasHit = false;
+
+            const int sy = static_cast<int>(bounds._min.y() / step);
+            const int ey = static_cast<int>(bounds._max.y() / step);
+            for (float rx = bounds._min.x(); rx < bounds._max.x(); rx += step)
+            {
+                bool hasXHit = false;
+                for (int ys = sy; ys < ey; ys++)
+                {
+                    float ry = static_cast<float>(ys) * step;
+
+                    const MWPhysics::RayCastingResult rayRes = rayCasting->castRay(
+                        osg::Vec3f(rx, ry, topLimit), osg::Vec3f(rx, ry, bottomLimit), mask);
+
+                    if (rayRes.mHit)
+                    {
+                        hasXHit = true;
+
+                        if (occupiedY.contains(ys))
+                            continue;
+                        occupiedY[ys] = true;
+                        occupied.emplace(static_cast<int>(rx / static_cast<float>(mMapWorldSize)),
+                            static_cast<int>(ry / static_cast<float>(mMapWorldSize)));
+
+                        minY = std::min(minY, ry);
+                        maxY = std::max(maxY, ry);
+                    }
+                }
+
+                if (hasXHit)
+                {
+                    hasHit = true;
+                    minX = std::min(minX, rx);
+                    maxX = std::max(maxX, rx);
+                }
+            }
+
+            if (!hasHit)
+                return false;
+            
+            bounds.set(
+                std::max(bounds._min.x(), minX - step), std::max(bounds._min.y(), minY - step), bounds.zMin(),
+                std::min(bounds._max.x(), maxX + step), std::min(bounds._max.y(), maxY + step), bounds.zMax());
+        }
+
         // If we're in an empty cell, bail out
         // The operations in this function are only valid for finite bounds
         if (!bounds.valid() || bounds.radius2() == 0.0)
-            return;
+            return false;
 
         mInterior = true;
         mExteriorSegments.clear();
@@ -418,9 +481,31 @@ namespace MWRender
 
                 osg::Vec2f pos = osg::Vec2f(rotatedCenter.x(), rotatedCenter.y()) + mCenter;
 
+                if (hasBigBlock)
+                {
+                    auto hasHit = [&]() -> bool {
+                        const int sx = static_cast<int>(std::floor(pos.x() / static_cast<float>(mMapWorldSize))) - 1;
+                        const int sy = static_cast<int>(std::floor(pos.y() / static_cast<float>(mMapWorldSize))) - 1;
+                        for (int i = sx; i <= sx + 2; i++)
+                        {
+                            for (int j = sy; j <= sy + 2; j++)
+                            {
+                                if (occupied.contains({i, j}))
+                                    return true;
+                            }
+                        }
+                        return false;
+                    };
+                    
+                    if (!hasHit())
+                        continue;
+                }
+
                 setupRenderToTexture(x, y, pos.x(), pos.y(), osg::Vec3f(north.x(), north.y(), 0.f), zMin, zMax, true);
             }
         }
+
+        return true;
     }
 
     void LocalMap::worldToInteriorMapPosition(osg::Vec2f pos, float& nX, float& nY, int& x, int& y) const
