@@ -284,9 +284,11 @@ namespace MWRender
             mWorkItem->waitTillDone();
     }
 
-    void GlobalMap::render()
+
+    void GlobalMap::buildImage(const int factor)
     {
         const MWWorld::ESMStore& esmStore = *MWBase::Environment::get().getESMStore();
+        const auto landStore = esmStore.get<ESM::Land>();
 
         // get the size of the world
         MWWorld::Store<ESM::Cell>::iterator it = esmStore.get<ESM::Cell>().extBegin();
@@ -302,10 +304,10 @@ namespace MWRender
                 mMaxY = it->getGridY();
         }
 
-        const int cellSize = Settings::map().mGlobalMapCellSize;
+        mCellSize = std::max(1, 64 / factor);
 
-        mWidth = cellSize * (mMaxX - mMinX + 1);
-        mHeight = cellSize * (mMaxY - mMinY + 1);
+        mWidth = mCellSize * (mMaxX - mMinX + 1);
+        mHeight = mCellSize * (mMaxY - mMinY + 1);
 
         // Load color LUT texture
         constexpr VFS::Path::NormalizedView colorLutPath("textures/omw_map_color_palette.dds");
@@ -319,9 +321,94 @@ namespace MWRender
                 + std::to_string(colorLut ? colorLut->s() : 0) + "x" + std::to_string(colorLut ? colorLut->t() : 0));
         }
 
-        mWorkItem = std::make_shared<CreateMapWorkItem>(
-            mWidth, mHeight, mMinX, mMinY, mMaxX, mMaxY, cellSize, esmStore.get<ESM::Land>(), colorLut);
-        mWorkQueue->addWorkItem(mWorkItem);
+        mImage = new osg::Image;
+        mImage->allocateImage(mWidth, mHeight, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+
+        mAlphaImage = new osg::Image;
+        mAlphaImage->allocateImage(mWidth, mHeight, 1, GL_ALPHA, GL_UNSIGNED_BYTE);
+
+        mWaterColor = colorLut->getColor(0, 0);
+        mWaterColor[3] = 0.f;
+        mOutlineColor = colorLut->getColor(255, 0);
+
+        for (int grX = mMinX; grX <= mMaxX; grX++)
+        {
+            for (int grY = mMinY; grY <= mMaxY; grY++)
+            {
+                const ESM::Land* land = landStore.search(grX, grY);
+
+                if (land != nullptr && (land->mDataTypes & ESM::Land::DATA_VHGT))
+                {
+                    land->loadData(ESM::Land::DATA_VHGT);
+                    const ESM::Land::LandData* data = land->getLandData(ESM::Land::DATA_VHGT);
+
+                    for (int x = 0; x < mCellSize; x++)
+                    {
+                        for (int y = 0; y < mCellSize; y++)
+                        {
+
+                            float height = data->mHeights[y * factor * 65 + x * factor];
+
+                            if (factor > 1)
+                            {
+                                for (int fx = 0; fx < factor; fx++)
+                                {
+                                    for (int fy = 0; fy < factor; fy++)
+                                    {
+                                        int vx = x * factor + fx;
+                                        int vy = y * factor + fx;
+
+                                        float h = data->mHeights[vy * 65 + vx];
+                                        height = (h + height) * 0.5f;
+                                    }
+                                }
+                            }
+
+                            height /= 128.f;
+                            float normalizedHeight = height / (height > 0.f ? 128.f : 16.f);
+
+                            int lutIndex = static_cast<int>(std::clamp(normalizedHeight, -1.f, 1.f) * 127.f) + 128;
+
+                            int px = (grX - mMinX) * mCellSize + x;
+                            int py = (grY - mMinY) * mCellSize + y;
+
+                            float alphaVal = 1.f;
+                            if (normalizedHeight < 0.f)
+                                alphaVal = std::clamp(1.f + normalizedHeight, 0.f, 1.f);
+
+                            auto color = colorLut->getColor(lutIndex, 0);
+                            color[3] = alphaVal;
+                            mImage->setColor(color, px, py);
+
+                            unsigned char* aPx = mAlphaImage->data(px, py);
+                            *aPx = lutIndex < 128 ? 0 : 255;
+                        }
+                    }
+                }
+                else
+                {
+                    for (int x = 0; x < mCellSize; x++)
+                    {
+                        for (int y = 0; y < mCellSize; y++)
+                        {
+                            int px = (grX - mMinX) * mCellSize + x;
+                            int py = (grY - mMinY) * mCellSize + y;
+
+                            mImage->setColor(mWaterColor, px, py);
+
+                            unsigned char* aPx = mAlphaImage->data(px, py);
+                            *aPx = 0;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+
+    void GlobalMap::render()
+    {
+
     }
 
     void GlobalMap::worldPosToImageSpace(float x, float z, float& imageX, float& imageY)
@@ -419,22 +506,7 @@ namespace MWRender
 
     void GlobalMap::exploreCell(int cellX, int cellY, LocalMap& localMap)
     {
-        ensureLoaded();
 
-        osg::ref_ptr<osg::Texture2D> localMapTexture = localMap.getMapTexture(cellX, cellY);
-        if (!localMapTexture)
-            return;
-
-        const int cellSize = Settings::map().mGlobalMapCellSize;
-        const int originX = (cellX - mMinX) * cellSize;
-        // +1 because we want the top left corner of the cell, not the bottom left
-        const int originY = (cellY - mMinY + 1) * cellSize;
-
-        if (cellX > mMaxX || cellX < mMinX || cellY > mMaxY || cellY < mMinY)
-            return;
-
-        requestOverlayTextureUpdate(
-            originX, mHeight - originY, cellSize, cellSize, std::move(localMapTexture), false, true);
     }
 
     void GlobalMap::clear()
