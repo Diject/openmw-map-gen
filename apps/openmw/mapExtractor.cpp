@@ -249,63 +249,8 @@ namespace OMW
     }
 
 
-    bool MapExtractor::saveLocalCellTexture(MWWorld::CellStore* cell)
+    std::string getInteriorCellId(MWWorld::CellStore* cell)
     {
-        auto grid = mLocalMap->getInteriorGrid();
-
-        const int segmentSize = mOptions->mLocalMapSize;
-        const int segmentsX = grid.right + grid.left + 1;
-        const int segmentsY = grid.bottom + grid.top + 1;
-        const int fullWidth = segmentsX * segmentSize;
-        const int fullHeight = segmentsY * segmentSize;
-
-        osg::ref_ptr<osg::Image> fullImage = new osg::Image();
-        fullImage->allocateImage(fullWidth, fullHeight, 1, GL_RGBA, GL_UNSIGNED_BYTE);
-        unsigned char* data = fullImage->data();
-        memset(data, 0, fullWidth * fullHeight * 4);
-
-        for (int x = grid.left + 1; x < grid.right; x++)
-        {
-            for (int y = grid.top + 1; y < grid.bottom; y++)
-            {
-                auto image = mLocalMap->getMapImage(x, y);
-                if (image == nullptr) return false;
-
-                int sx = x * segmentSize;
-                int sy = y * segmentSize;
-
-                for (int px = 0; px < segmentSize; px++)
-                {
-                    for (int py = 0; py < segmentSize; py++)
-                    {
-                        unsigned char* imPx = image->data(px, py);
-                        int dx = sx + px;
-                        int dy = sy + py;
-
-                        unsigned char* dp = data + (dy * fullWidth + dx) * 4;
-
-                        unsigned char r = imPx[0];
-                        unsigned char g = imPx[1];
-                        unsigned char b = imPx[2];
-                        unsigned char a = imPx[3];
-
-                        // remove background with water
-                        if (a > 48) a = 255;
-                        else
-                        {
-                            r = g = b = 0;
-                            a = 0;
-                        }
-
-                        dp[0] = r;
-                        dp[1] = g;
-                        dp[2] = b;
-                        dp[3] = a;
-                    }
-                }
-            }
-        }
-
         auto cellCommon = cell->getCell();
         auto cellId = Misc::StringUtils::lowerCase(cellCommon->getId().toString());
 
@@ -316,8 +261,115 @@ namespace OMW
         if (limit == 0)
             cellId = "_undefined_cell_";
 
-        std::u8string filename = Misc::StringUtils::stringToU8String(cellId) + u8".png";
-        osgDB::writeImageFile(*fullImage, (mOptions->mLocalMapOutput / std::filesystem::u8path(filename)).string(), mOSGoptions.get());
+        return cellId;
+    }
+
+
+    bool MapExtractor::saveLocalCellTexture(MWWorld::CellStore* cell)
+    {
+        auto cellId = getInteriorCellId(cell);
+
+        auto grid = mLocalMap->getInteriorGrid();
+
+        const int alphaThreshold = 48;
+        const int segmentSize = mOptions->mLocalMapSize;
+        const int segmentsX = grid.right + grid.left + 1;
+        const int segmentsY = grid.bottom + grid.top + 1;
+        const int fullWidth = segmentsX * segmentSize;
+        const int fullHeight = segmentsY * segmentSize;
+
+        osg::ref_ptr<osg::Image> fullImage = nullptr;
+        unsigned char* fdata = nullptr;
+        if (mOptions->mInteriorSingleImage)
+        {
+            fullImage = new osg::Image();
+            fullImage->allocateImage(fullWidth, fullHeight, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+            if (!fullImage->isDataContiguous())
+            {
+                Log(Debug::Error) << "Cell image data is not contiguous.";
+                return false;
+            }
+            fdata = fullImage->data();
+            memset(fdata, 0, fullWidth * fullHeight * 4);
+        }
+
+        for (int x = grid.left + 1; x < grid.right; x++)
+        {
+            for (int y = grid.top + 1; y < grid.bottom; y++)
+            {
+                auto image = mLocalMap->getMapImage(x, y);
+                if (image == nullptr)
+                    continue;
+
+                if (!image->isDataContiguous())
+                {
+                    Log(Debug::Error) << "Cell image data is not contiguous.";
+                    return false;
+                }
+
+                int sx = x * segmentSize;
+                int sy = y * segmentSize;
+                bool hasOpaque = false;
+
+                for (int px = 0; px < segmentSize; px++)
+                {
+                    for (int py = 0; py < segmentSize; py++)
+                    {
+                        unsigned char* imPx = image->data(px, py);
+
+                        unsigned char r = imPx[0];
+                        unsigned char g = imPx[1];
+                        unsigned char b = imPx[2];
+                        unsigned char a = imPx[3];
+
+                        // remove background with water
+                        if (a > alphaThreshold)
+                        {
+                            a = 255;
+                            hasOpaque = true;
+                        }
+                        else
+                        {
+                            r = g = b = 0;
+                            a = 0;
+                        }
+
+                        if (fdata != nullptr)
+                        {
+                            int dx = sx + px;
+                            int dy = sy + py;
+
+                            unsigned char* dp = fdata + (dy * fullWidth + dx) * 4;
+                            dp[0] = r;
+                            dp[1] = g;
+                            dp[2] = b;
+                            dp[3] = a;
+                        }
+                        else
+                        {
+                            imPx[0] = r;
+                            imPx[1] = g;
+                            imPx[2] = b;
+                            imPx[3] = a;
+                        }
+                    }
+                }
+
+                if (fdata == nullptr && hasOpaque)
+                {
+                    std::ostringstream postfix;
+                    postfix << " [" << x << "," << y << "].png";
+                    std::u8string filename = Misc::StringUtils::stringToU8String(cellId) + Misc::StringUtils::stringToU8String(postfix.str());
+                    osgDB::writeImageFile(*image, (mOptions->mLocalMapOutput / std::filesystem::u8path(filename)).string(), mOSGoptions.get());
+                }
+            }
+        }
+
+        if (fullImage != nullptr)
+        {
+            std::u8string filename = Misc::StringUtils::stringToU8String(cellId) + u8".png";
+            osgDB::writeImageFile(*fullImage, (mOptions->mLocalMapOutput / std::filesystem::u8path(filename)).string(), mOSGoptions.get());
+        }
 
         saveLocalCellInfo(cell, cellId, segmentsX, segmentsY);
 
@@ -363,11 +415,19 @@ namespace OMW
 
         if (mRequested)
         {
-            mLocalMap->requestMap(mCell);
             mRequested = false;
-            mWaitFrames = 1;
             mIterations = 0;
-            return;
+            if (mLocalMap->requestMap(mCell))
+            {
+                mWaitFrames = 2;
+                return;
+            }
+            else
+            {
+                mDone = true;
+                MWBase::Environment::get().getLuaManager()->mapExtracted(*mCell);
+                return;
+            }
         }
 
         if (mWaitFrames > 0)
