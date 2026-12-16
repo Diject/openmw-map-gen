@@ -34,6 +34,18 @@ void clearDirectory(const std::filesystem::path& dir)
     }
 }
 
+inline void fillImageBlock(const osg::ref_ptr<osg::Image>& image, const unsigned char* colorArr, int sx, int ex, int sy, int ey)
+{
+    for (int i = sx; i < ex; i++)
+    {
+        for (int j = sy; j < ey; j++)
+        {
+            unsigned char* px = image->data(i, j);
+            memcpy(px, colorArr, 4 * sizeof(unsigned char));
+        }
+    }
+}
+
 
 namespace OMW
 {
@@ -43,6 +55,7 @@ namespace OMW
         , mEnabled(false)
         , mRequested(false)
         , mDone(false)
+        , mWorldRequested(false)
         , mCell(nullptr)
         , mWaitFrames(0)
         , mIterations(0)
@@ -65,6 +78,9 @@ namespace OMW
             clearDirectory(mOptions->mTileMapOutput);
             clearDirectory(mOptions->mTempTileMapOutput);
         }
+
+        mGlobalMap->buildImage(64 / mOptions->mWorldMapPixelsPerCell);
+        mWorldRequested = true;
 
         mEnabled = true;
         mWaitFrames = 0;
@@ -377,6 +393,237 @@ namespace OMW
     }
 
 
+    void MapExtractor::drawWorldMapTextureOutline()
+    {
+        const int width = mGlobalMap->mWidth;
+        const int height = mGlobalMap->mHeight;
+        const int size = mOptions->mWorldMapBorder;
+        const int halfSize = size / 2;
+        const int halfSizeL = (size - 1) / 2;
+        const auto borderColor = mGlobalMap->mOutlineColor;
+        unsigned char borderColorArr[4] = {
+            static_cast<unsigned char>(borderColor.r() * 255),
+            static_cast<unsigned char>(borderColor.g() * 255),
+            static_cast<unsigned char>(borderColor.b() * 255),
+            255
+        };
+        const auto image = mGlobalMap->mImage;
+        const auto alphaImage = mGlobalMap->mAlphaImage; 
+
+        for (int y = 1; y < height - 1; y++)
+        {
+            for (int x = 1; x < width - 1; x++)
+            {
+                unsigned char* ap = alphaImage->data(x, y);
+
+                if (*ap != 0)
+                {
+                    unsigned char* apb = alphaImage->data(x, y - 1);
+                    if (*apb == 0)
+                    {
+                        int sx = x - halfSize;
+                        int ex = sx + size;
+                        int sy = y - halfSizeL - 1;
+                        int ey = sy + size;
+                        fillImageBlock(image, borderColorArr, sx, ex, sy, ey);
+                    }
+
+                    unsigned char* apt = alphaImage->data(x, y + 1);
+                    if (*apt == 0)
+                    {
+                        int sx = x - halfSizeL;
+                        int ex = sx + size;
+                        int sy = y - halfSize + 1;
+                        int ey = sy + size;
+                        fillImageBlock(image, borderColorArr, sx, ex, sy, ey);
+                    }
+
+                    unsigned char* apl = alphaImage->data(x - 1, y);
+                    if (*apl == 0)
+                    {
+                        int sx = x - halfSizeL - 1;
+                        int ex = sx + size;
+                        int sy = y - halfSize;
+                        int ey = sy + size;
+                        fillImageBlock(image, borderColorArr, sx, ex, sy, ey);
+                    }
+
+                    unsigned char* apr = alphaImage->data(x + 1, y);
+                    if (*apr == 0)
+                    {
+                        int sx = x - halfSize + 1;
+                        int ex = sx + size;
+                        int sy = y - halfSizeL;
+                        int ey = sy + size;
+                        fillImageBlock(image, borderColorArr, sx, ex, sy, ey);
+                    }
+                }
+            }
+        }
+    }
+
+
+    void MapExtractor::saveWorldMapTextureBlocks(const osg::ref_ptr<osg::Image>& fullImage, const std::filesystem::path& dir,
+        const int pixelsPerCell, std::list<std::string>* fileNames)
+    {
+        const int fullImageWidth = fullImage->s();
+        const int fullImageHeight = fullImage->t();
+        const int blockSize = 16;
+        const int blockImageSize = pixelsPerCell * blockSize;
+
+        const auto waterColor = mGlobalMap->mWaterColor;
+        unsigned char waterColorArr[4] = {
+            static_cast<unsigned char>(waterColor.r() * 255),
+            static_cast<unsigned char>(waterColor.g() * 255),
+            static_cast<unsigned char>(waterColor.b() * 255),
+            0
+        };
+
+        auto getBlockPos = [](int p) -> int {
+            return p < 0 ? (p + 1) / blockSize - 1 : p / blockSize;
+        };
+
+        const int minX = mGlobalMap->mMinX;
+        const int minY = mGlobalMap->mMinY;
+        const int maxX = mGlobalMap->mMaxX;
+        const int maxY = mGlobalMap->mMaxY;
+
+        const int minBlockX = getBlockPos(minX); 
+        const int minBlockY = getBlockPos(minY); 
+        const int maxBlockX = getBlockPos(maxX); 
+        const int maxBlockY = getBlockPos(maxY);
+        
+        for (int blX = minBlockX; blX <= maxBlockX; blX++)
+        {
+            for (int blY = minBlockY; blY <= maxBlockY; blY++)
+            {
+                const int cellStartX = blX * 16;
+                const int cellStartY = blY * 16;
+
+                const int startX = (cellStartX - minX) * pixelsPerCell;
+                const int startY = (cellStartY - minY) * pixelsPerCell;
+
+                const int imStartX = std::max(0, startX);
+                const int imStartY = std::max(0, startY);
+                const int imEndX = std::min(fullImageWidth, startX + blockImageSize) - 1;
+                const int imEndY = std::min(fullImageHeight, startY + blockImageSize) - 1;
+
+                auto hasOpaque = [=](const osg::ref_ptr<osg::Image>& image) -> bool {
+                    for (int px = imStartX; px <= imEndX; px++)
+                    {
+                        for (int py = imStartY; py <= imEndY; py++)
+                        {
+                            unsigned char* p = image->data(px, py);
+                            if (p[3] != 0)
+                                return true;
+                        }
+                    }
+                    return false;
+                };
+                
+
+                if (hasOpaque(fullImage))
+                {
+                    osg::ref_ptr<osg::Image> blImage = new osg::Image();
+                    blImage->allocateImage(blockImageSize, blockImageSize, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+
+                    fillImageBlock(blImage, waterColorArr, 0, blockImageSize, 0, blockImageSize);
+
+                    for (int px = imStartX; px <= imEndX; px++)
+                    {
+                        for (int py = imStartY; py <= imEndY; py++)
+                        {
+                            const int bx = px - startX;
+                            const int by = py - startY;
+        
+                            if (bx >= 0 && bx < blockImageSize && by >= 0 && by < blockImageSize)
+                            {
+                                unsigned char* fp = fullImage->data(px, py);
+                                unsigned char* bp = blImage->data(bx, by);
+                                memcpy(bp, fp, 4 * sizeof(unsigned char));
+                            }
+                        }
+                    }
+
+                    std::ostringstream filename;
+                    filename << "(" << blX << "," << blY << ").png";
+                    std::string filenameStr = filename.str();
+                    osgDB::writeImageFile(*blImage,
+                        (dir / Misc::StringUtils::stringToU8String(filenameStr)).string(), mOSGoptions.get());
+                    if (fileNames != nullptr)
+                    {
+                        fileNames->push_back(filenameStr);
+                    }
+                }
+            }
+        }
+    }
+
+
+    void MapExtractor::saveWorldMapTexture()
+    {
+        drawWorldMapTextureOutline();
+
+        osgDB::writeImageFile(*mGlobalMap->mImage, (mOptions->mWorldMapOutput / u8"map.png").string(), mOSGoptions.get());
+
+        std::list<std::string> blockFiles = {};
+        saveWorldMapTextureBlocks(mGlobalMap->mImage, mOptions->mWorldMapOutput, mOptions->mWorldMapPixelsPerCell, &blockFiles);
+
+        saveWorldMapInfo(mOptions->mWorldMapOutput, &blockFiles);
+
+        mGlobalMap->mImage = nullptr;
+        mGlobalMap->mAlphaImage = nullptr;
+    }
+
+
+    void MapExtractor::saveWorldMapInfo(const std::filesystem::path& dir, std::list<std::string>* fileNames)
+    {
+        std::filesystem::path path = dir / u8"mapInfo.yaml";
+        std::ofstream file(path);
+
+        if (!file)
+            return;
+
+        const auto sClock = std::chrono::system_clock::now();
+        const auto timestamp = std::chrono::duration_cast<std::chrono::seconds>(sClock.time_since_epoch()).count();
+        const int width = mGlobalMap->mWidth;
+        const int height = mGlobalMap->mHeight;
+        const int pixelsPerCell = mOptions->mWorldMapPixelsPerCell;
+        const int gridMinX = mGlobalMap->mMinX;
+        const int gridMinY = mGlobalMap->mMinY;
+        const int gridMaxX = mGlobalMap->mMaxX;
+        const int gridMaxY = mGlobalMap->mMaxY;
+        const auto bColor = mGlobalMap->mWaterColor;
+
+        file << "version: 2\n";
+        file << "time: " << timestamp << "\n";
+        file << "width: " << width << "\n";
+        file << "height: " << height << "\n";
+        file << "pixelsPerCell: " << pixelsPerCell << "\n";
+        file << "waterWithAlpha: true\n";
+        file << "gridX:\n";
+        file << "  min: " << gridMinX << "\n";
+        file << "  max: " << gridMaxX << "\n";
+        file << "gridY:\n";
+        file << "  min: " << gridMinY << "\n";
+        file << "  max: " << gridMaxY << "\n";
+        file << "file: \"map.png\"\n";
+        file << "bColor: [" << bColor.x() << ", " << bColor.y() << ", " << bColor.z() << "]\n";
+
+        if (fileNames != nullptr)
+        {
+            file << "textures:\n";
+
+            for (auto f : *fileNames)
+            {
+                file << "  \"" << f << "\": 1\n";
+            }
+        }
+
+        file.close();
+    }
+
+
     bool MapExtractor::saveCellTexture(MWWorld::CellStore* cell)
     {
         if (!mEnabled)
@@ -412,6 +659,15 @@ namespace OMW
     {
         if (!mEnabled || mDone)
             return;
+
+        if (mWorldRequested)
+        {
+            saveWorldMapTexture();
+            mWorldRequested = false;
+            mRequested = true;
+            MWBase::Environment::get().getLuaManager()->worldMapExtracted();
+            return;
+        }
 
         if (mRequested)
         {
