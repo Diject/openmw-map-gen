@@ -688,7 +688,10 @@ OMW::Engine::~Engine()
 void OMW::Engine::setDataDirs(const Files::PathContainer& dataDirs)
 {
     mDataDirs = dataDirs;
-    mDataDirs.insert(mDataDirs.begin(), mResDir / "vfs");
+    auto vfsmwDir = mDataDirs.front();
+    mDataDirs.erase(mDataDirs.begin());
+    mDataDirs.insert(mDataDirs.end(), mResDir / "vfs");
+    mDataDirs.push_back(vfsmwDir);
     mFileCollections = Files::Collections(mDataDirs);
 }
 
