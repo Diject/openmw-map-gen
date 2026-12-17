@@ -162,6 +162,7 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
             if (std::filesystem::exists(contentPath))
             {
                 engine.getMapExtractorOptions()->mAdvWMapModDir = dataDir;
+                engine.getMapExtractorOptions()->mExistingOptions |= 1 << 3;
                 break;
             }
         }

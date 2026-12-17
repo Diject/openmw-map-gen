@@ -104,14 +104,14 @@ namespace OpenMW
         // addOption("overwrite-maps", bpo::value<bool>()->implicit_value(true)->default_value(false),
         //     "overwrite existing map files during extraction");
 
-        addOption("clear-temp-data", bpo::value<bool>()->implicit_value(true)->default_value(false),
-            "clear temporary tile files after tilemap generation");
+        // addOption("clear-temp-data", bpo::value<bool>()->implicit_value(true)->default_value(false),
+        //     "clear temporary tile files after tilemap generation");
 
-        addOption("clear-output-dirs", bpo::value<bool>()->implicit_value(true)->default_value(false),
+        addOption("clear-output-dirs", bpo::value<bool>()->implicit_value(true),
             "clear output directories (png and yaml files) before starting");
 
         addOption("tilemap-downscale-factor", bpo::value<int>()->default_value(8),
-            "downscale factor for tilemap generation (must be power of 2, default: 8, -1 - disabled)");
+            "downscale factor for tilemap generation (must be power of 2, default: 8, 0 - disabled)");
 
         addOption("world-map-pixelsPerCell", bpo::value<int>()->default_value(32),
             "pixel size for one cell on the world map texture. [1-64]. Default: 32");

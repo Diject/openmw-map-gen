@@ -23,6 +23,14 @@ namespace OMW
     {
 
     public:
+        enum MapExtractorExistingOptionsFlag
+        {
+            EXISTING_OPTION_WORLD_OUTPUT = 1,
+            EXISTING_OPTION_LOCAL_OUTPUT = 1 << 1,
+            EXISTING_OPTION_CLEAR_OUTPUT = 1 << 2,
+            EXISTING_OPTION_ADVWMAP_OUTPUT = 1 << 3,
+        };
+
         struct MapExtractorOptions
         {
             std::filesystem::path mWorldMapOutput;
@@ -39,28 +47,43 @@ namespace OMW
             bool mClearOutputDirs;
             bool mInteriorSingleImage;
 
+            unsigned int mExistingOptions = 0;
+
             MapExtractorOptions(boost::program_options::variables_map& programOptions)
             {
                 if (programOptions.count("world-map-output"))
+                {
                     mWorldMapOutput = std::filesystem::u8path(Misc::StringUtils::stringToU8String(programOptions["world-map-output"].as<std::string>()));
+                    mExistingOptions |= MapExtractorExistingOptionsFlag::EXISTING_OPTION_WORLD_OUTPUT;
+                }
                 else
                     mWorldMapOutput = std::filesystem::u8path(u8"textures/advanced_world_map/custom");
 
                 if (programOptions.count("local-map-output"))
+                {
                     mLocalMapOutput = std::filesystem::u8path(Misc::StringUtils::stringToU8String(programOptions["local-map-output"].as<std::string>()));
+                    mExistingOptions |= MapExtractorExistingOptionsFlag::EXISTING_OPTION_LOCAL_OUTPUT;
+                }
                 else
                     mLocalMapOutput = std::filesystem::u8path(u8"textures/advanced_world_map/local");
 
                 mTileMapOutput = mWorldMapOutput / u8"tilemap";
                 mTempTileMapOutput = mTileMapOutput / u8"temp";
 
-                mTilemapDownscaleFactor = programOptions["tilemap-downscale-factor"].as<int>();
-                mWorldMapPixelsPerCell = programOptions["world-map-pixelsPerCell"].as<int>();
+                if (programOptions.count("clear-output-dirs"))
+                {
+                    mClearOutputDirs = programOptions["clear-output-dirs"].as<bool>();
+                    mExistingOptions |= MapExtractorExistingOptionsFlag::EXISTING_OPTION_CLEAR_OUTPUT;
+                }
+                else
+                    mClearOutputDirs = false;
+
+                mTilemapDownscaleFactor = std::bit_ceil(static_cast<unsigned int>((std::clamp(programOptions["tilemap-downscale-factor"].as<int>(), 0, 128))));
+                mWorldMapPixelsPerCell = std::bit_ceil(static_cast<unsigned int>((std::clamp(programOptions["world-map-pixelsPerCell"].as<int>(), 1, 64))));
                 mWorldMapBorder = programOptions["world-map-border"].as<int>();
-                mLocalMapSize = programOptions["local-map-size"].as<int>();
+                mLocalMapSize = std::bit_ceil(static_cast<unsigned int>((std::clamp(programOptions["local-map-size"].as<int>(), 8, 8192))));
                 // mOverwriteMaps = programOptions["overwrite-maps"].as<bool>();
-                mClearTempData = programOptions["clear-temp-data"].as<bool>();
-                mClearOutputDirs = programOptions["clear-output-dirs"].as<bool>();
+                // mClearTempData = programOptions["clear-temp-data"].as<bool>();
                 mInteriorSingleImage = programOptions["interior-single-image"].as<bool>();
             }
         };
