@@ -250,12 +250,12 @@ namespace OMW
 
         auto padding = Constants::InteriorMapPadding;
 
-        file << "v: 2\n";
+        file << "v: " << (mOptions->mInteriorSingleImage ? 2 : 1) << "\n";
         file << "nA: " << northAngle << "\n";
         file << "oX: " << oX << "\n";
         file << "oY: " << oY << "\n";
-        file << "wT: " << segmentsX << "\n";
-        file << "hT: " << segmentsY << "\n";
+        file << (mOptions->mInteriorSingleImage ? "wT: " : "width: ") << segmentsX << "\n";
+        file << (mOptions->mInteriorSingleImage ? "hT: " : "height: ") << segmentsY << "\n";
         file << "tSc: " << scale << "\n";
         file << "tS: " << segmentSize << "\n";
         file << "hA: " << "true" << "\n";
