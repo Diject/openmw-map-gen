@@ -1,17 +1,9 @@
-name: Release
+name: macOS
 
 on:
 - workflow_dispatch
 
 jobs:
-  Windows:
-    uses: ./.github/workflows/windows.yml
-    with:
-      image: "2022"
-      build-type: Release
-      package: true
-      release: true
-    secrets: inherit
   MacOS:
     strategy:
       fail-fast: true

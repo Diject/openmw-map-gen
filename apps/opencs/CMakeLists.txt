@@ -245,7 +245,7 @@ target_link_libraries(openmw-cs-lib PUBLIC
 
 target_link_libraries(openmw-cs-lib PUBLIC Qt::Widgets Qt::Core Qt::Network Qt::OpenGL Qt::OpenGLWidgets Qt::Svg)
 
-if (WIN32)
+if (WIN32 AND BUILD_OPENCS)
     target_sources(openmw-cs PRIVATE ${CMAKE_SOURCE_DIR}/files/windows/other-apps.manifest)
 endif()
 

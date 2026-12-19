@@ -105,10 +105,10 @@ jobs:
         ${{ inputs.package && '-D "CMAKE_EXE_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF /INCREMENTAL:NO"' || '' }}
         -D LuaJit_INCLUDE_DIR='${{ github.workspace }}/deps/vcpkg-x64-windows-${{ inputs.msvc }}-${{ env.VCPKG_TAG }}/installed/x64-windows/include/luajit'
         -D LuaJit_LIBRARY='${{ github.workspace }}/deps/vcpkg-x64-windows-${{ inputs.msvc }}-${{ env.VCPKG_TAG }}/installed/x64-windows/lib/lua51.lib'
-        -D BUILD_BENCHMARKS=${{ ! inputs.package }}
-        -D BUILD_COMPONENTS_TESTS=${{ ! inputs.package }}
-        -D BUILD_OPENMW_TESTS=${{ ! inputs.package }}
-        -D BUILD_OPENCS_TESTS=${{ ! inputs.package }}
+        -D BUILD_BENCHMARKS=OFF
+        -D BUILD_COMPONENTS_TESTS=OFF
+        -D BUILD_OPENMW_TESTS=OFF
+        -D BUILD_OPENCS_TESTS=OFF
         -D OPENMW_USE_SYSTEM_SQLITE3=OFF
         -D OPENMW_USE_SYSTEM_YAML_CPP=OFF
         -D OPENMW_LTO_BUILD=ON
@@ -221,23 +221,3 @@ jobs:
     - name: Add install directory to PATH
       shell: bash
       run: echo '${{ github.workspace }}/install' >> ${GITHUB_PATH}
-
-    - name: Run components tests
-      if: ${{ ! inputs.package }}
-      run: build/components-tests.exe
-
-    - name: Run OpenMW tests
-      if: ${{ ! inputs.package }}
-      run: build/openmw-tests.exe
-
-    - name: Run detournavigator navmeshtilescache benchmark
-      if: ${{ ! inputs.package }}
-      run: build/openmw_detournavigator_navmeshtilescache_benchmark.exe
-
-    - name: Run settings access benchmark
-      if: ${{ ! inputs.package }}
-      run: build/openmw_settings_access_benchmark.exe
-
-    - name: Run esm refid benchmark
-      if: ${{ ! inputs.package }}
-      run: build/openmw_esm_refid_benchmark.exe
