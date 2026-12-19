@@ -183,28 +183,22 @@ jobs:
         cp install/CI-ID.txt pdb/CI-ID.txt
         cp install/CI-ID.txt SymStore/CI-ID.txt
 
-    - name: Store OpenMW archived pdb files
-      uses: actions/upload-artifact@v6
-      with:
-        name: openmw-windows-${{ inputs.msvc }}-pdb-${{ github.sha }}
-        path: ${{ github.workspace }}/pdb/*
-
     - name: Store OpenMW build artifacts
       uses: actions/upload-artifact@v6
       with:
-        name: openmw-windows-${{ inputs.msvc }}-${{ github.sha }}
+        name: map-extractor-windows-${{ inputs.msvc }}-${{ github.sha }}
         path: ${{ github.workspace }}/install/*
 
     - name: Store symbol server artifacts
       uses: actions/upload-artifact@v6
       with:
-        name: openmw-windows-${{ inputs.msvc }}-sym-store-${{ github.sha }}
+        name: map-extractor-windows-${{ inputs.msvc }}-sym-store-${{ github.sha }}
         path: ${{ github.workspace }}/SymStore/*
 
     - name: Store log etc. artifacts
       uses: actions/upload-artifact@v6
       with:
-        name: openmw-windows-${{ inputs.msvc }}-logs-and-stuff-${{ github.sha }}
+        name: map-extractor-windows-${{ inputs.msvc }}-logs-and-stuff-${{ github.sha }}
         path: |
           ${{ github.workspace }}/build/compile_commands.json
           ${{ github.workspace }}/build/**/*.log
@@ -236,10 +230,6 @@ jobs:
       if: ${{ ! inputs.package }}
       run: build/openmw-tests.exe
 
-    - name: Run OpenMW-CS tests
-      if: ${{ ! inputs.package }}
-      run: build/openmw-cs-tests.exe
-
     - name: Run detournavigator navmeshtilescache benchmark
       if: ${{ ! inputs.package }}
       run: build/openmw_detournavigator_navmeshtilescache_benchmark.exe
@@ -251,11 +241,3 @@ jobs:
     - name: Run esm refid benchmark
       if: ${{ ! inputs.package }}
       run: build/openmw_esm_refid_benchmark.exe
-
-    - name: Create prerelease
-      if: ${{ inputs.release }}
-      uses: softprops/action-gh-release@v2
-      with:
-        files: ${{ github.workspace }}/install/*.exe
-        prerelease: true
-        draft: true

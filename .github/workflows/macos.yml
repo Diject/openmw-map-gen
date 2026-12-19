@@ -38,6 +38,8 @@ jobs:
         max-size: 1000M
 
     - name: Configure
+      env:
+        BUILD_OPENMW_ONLY: 1
       run: CI/before_script.macos.sh -C
     - name: Build
       run: CI/macos/build.sh
@@ -45,14 +47,6 @@ jobs:
     - name: Store dmg
       uses: actions/upload-artifact@v6
       with:
-        name: openmw-macos-dmg-${{ env.DMG_IDENTIFIER }}-${{ github.sha }}
+        name: map-extractor-macos-dmg-${{ env.DMG_IDENTIFIER }}-${{ github.sha }}
         path: |
           ${{ github.workspace }}/build/OpenMW-*.dmg
-
-    - name: Create prerelease
-      if: ${{ inputs.build-type == 'Release' }}
-      uses: softprops/action-gh-release@v2
-      with:
-        files: ${{ github.workspace }}/build/OpenMW-*.dmg
-        prerelease: true
-        draft: true

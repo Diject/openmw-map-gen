@@ -1,0 +1,95 @@
+name: Linux AppImage
+
+on:
+  workflow_dispatch:
+
+env:
+  BUILD_TYPE: Release
+
+jobs:
+  Ubuntu-AppImage:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: Install build dependencies
+      run: sudo CI/install_debian_deps.sh gcc openmw-deps openmw-deps-dynamic
+
+    - name: Prime ccache
+      uses: hendrikmuhs/ccache-action@v1
+      with:
+        key: linux-appimage-${{ env.BUILD_TYPE }}
+        max-size: 1000M
+
+    - name: Configure
+      run: >
+        cmake -S . -B build
+        -D CMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
+        -D CMAKE_INSTALL_PREFIX=/usr
+        -D OPENMW_LOCAL_INSTALL=ON
+        -D OPENMW_DEPLOY_RUNTIME_DEPENDENCIES=ON
+        -D USE_SYSTEM_TINYXML=ON
+        -D OPENMW_USE_SYSTEM_RECASTNAVIGATION=ON
+        -D BUILD_OPENMW=ON
+        -D BUILD_LAUNCHER=OFF
+        -D BUILD_WIZARD=OFF
+        -D BUILD_MWINIIMPORTER=OFF
+        -D BUILD_OPENCS=OFF
+        -D BUILD_ESSIMPORTER=OFF
+        -D BUILD_BSATOOL=OFF
+        -D BUILD_ESMTOOL=OFF
+        -D BUILD_NIFTEST=OFF
+        -D BUILD_NAVMESHTOOL=OFF
+        -D BUILD_BULLETOBJECTTOOL=OFF
+        -D BUILD_COMPONENTS_TESTS=OFF
+        -D BUILD_OPENMW_TESTS=OFF
+        -D BUILD_OPENCS_TESTS=OFF
+        -D BUILD_BENCHMARKS=OFF
+
+    - name: Build
+      run: cmake --build build --parallel "$(nproc)"
+
+    - name: Install into AppDir
+      run: cmake --install build --prefix "$GITHUB_WORKSPACE/AppDir/usr/bin"
+
+    - name: Verify installed executable
+      run: ./AppDir/usr/bin/openmw --version
+
+    - name: Prepare desktop integration
+      run: |
+        mkdir -p AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/256x256/apps
+        cat > AppDir/usr/share/applications/openmw.desktop <<'EOF'
+        [Desktop Entry]
+        Type=Application
+        Name=OpenMW Map Extractor
+        GenericName=Role Playing Game
+        Comment=A tool for extracting Morrowind map images
+        TryExec=openmw
+        Exec=openmw
+        Icon=openmw
+        Categories=Game;RolePlaying;
+        EOF
+        cp files/launcher/images/openmw.png AppDir/usr/share/icons/hicolor/256x256/apps/openmw.png
+
+    - name: Download linuxdeploy
+      run: |
+        wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+        chmod +x linuxdeploy-x86_64.AppImage
+
+    - name: Build AppImage
+      env:
+        APPIMAGE_EXTRACT_AND_RUN: 1
+      run: |
+        ./linuxdeploy-x86_64.AppImage \
+          --appdir AppDir \
+          --desktop-file AppDir/usr/share/applications/openmw.desktop \
+          --icon-file AppDir/usr/share/icons/hicolor/256x256/apps/openmw.png \
+          --executable AppDir/usr/bin/openmw \
+          --output appimage
+
+    - name: Upload AppImage
+      uses: actions/upload-artifact@v6
+      with:
+        path: ./*.AppImage
+        name: map-extractor-linux-appimage
