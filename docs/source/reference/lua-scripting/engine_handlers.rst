@@ -68,6 +68,8 @@ Engine handler is a function defined by a script, that can be called by the engi
     - Triggers when the map image has extracted.
   * - onWorldMapExtracted()
     - Triggers when the world map image has saved.
+    - onTileMapExtracted()
+    - Triggers when the tile-map image has saved.
   * - onDropped(object, actor, position, rotation)
     - | An object was dropped by an actor. For players, this is triggered when
       | they drop an item from their inventory, but not when placing it on

@@ -21,7 +21,7 @@ namespace MWLua
             registerEngineHandlers({ &mObjectActiveHandlers, &mActorActiveHandlers, &mItemActiveHandlers,
                 &mNewGameHandlers, &mPlayerAddedHandlers, &mOnActivateHandlers, &mOnUseItemHandlers,
                 &mOnNewExteriorHandlers, &mOnDroppedHandlers, &mOnPlacedHandlers, &mOnProjectileHit, &mOnMapExtractedHandlers,
-                &mOnWorldMapExtractedHandlers });
+                &mOnWorldMapExtractedHandlers, &mOnFreeFrameHandlers, &mOnTileMapExtractedHandlers });
         }
 
         void newGameStarted() { callEngineHandlers(mNewGameHandlers); }
@@ -48,8 +48,10 @@ namespace MWLua
             callEngineHandlers(mOnUseItemHandlers, obj, actor, force);
         }
         void onNewExterior(const GCell& cell) { callEngineHandlers(mOnNewExteriorHandlers, cell); }
+        void onFreeFrame() { callEngineHandlers(mOnFreeFrameHandlers); }
         void onMapExtracted(const GCell& cell) { callEngineHandlers(mOnMapExtractedHandlers, cell); }
         void onWorldMapExtracted() { callEngineHandlers(mOnWorldMapExtractedHandlers); }
+        void onTileMapExtracted() { callEngineHandlers(mOnTileMapExtractedHandlers); }
         void onProjectileHit(const sol::table& projectile, const sol::table& hitResult)
         {
             callEngineHandlers(mOnProjectileHit, projectile, hitResult);
@@ -66,8 +68,10 @@ namespace MWLua
         EngineHandlerList mOnPlacedHandlers{ "onPlaced" };
         EngineHandlerList mOnUseItemHandlers{ "_onUseItem" };
         EngineHandlerList mOnNewExteriorHandlers{ "onNewExterior" };
+        EngineHandlerList mOnFreeFrameHandlers{ "onFreeFrame" };
         EngineHandlerList mOnMapExtractedHandlers{ "onMapExtracted" };
         EngineHandlerList mOnWorldMapExtractedHandlers{ "onWorldMapExtracted" };
+        EngineHandlerList mOnTileMapExtractedHandlers{ "onTileMapExtracted" };
         EngineHandlerList mOnProjectileHit{ "_onProjectileHit" };
     };
 

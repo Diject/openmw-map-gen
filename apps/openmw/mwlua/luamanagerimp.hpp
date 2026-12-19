@@ -120,6 +120,10 @@ namespace MWLua
         {
             mEngineEvents.addToQueue(EngineEvents::OnNewExterior{ cell });
         }
+        void freeFrame() override
+        {
+            mEngineEvents.addToQueue(EngineEvents::OnFreeFrame{});
+        }
         void mapExtracted(MWWorld::CellStore& cell) override
         {
             mEngineEvents.addToQueue(EngineEvents::OnMapExtracted{ cell });
@@ -127,6 +131,10 @@ namespace MWLua
         void worldMapExtracted() override
         {
             mEngineEvents.addToQueue(EngineEvents::OnWorldMapExtracted{});
+        }
+        void tileMapExtracted() override
+        {
+            mEngineEvents.addToQueue(EngineEvents::OnTileMapExtracted{});
         }
         void objectTeleported(const MWWorld::Ptr& ptr) override;
         void questUpdated(const ESM::RefId& questId, int stage) override;

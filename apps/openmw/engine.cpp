@@ -1166,7 +1166,6 @@ void OMW::Engine::prepareEngine()
     mMapExtractor = std::make_unique<OMW::MapExtractor>(mWindowManager->getLocalMapRenderer(), mWindowManager->getGlobalMapRenderer());
     mWorld->setMapExtractor(mMapExtractor.get());
     mMapExtractor->setOptions(mMapExtractorOptions);
-    mMapExtractor->start();
 
     // scripts
     if (mCompileAll)

@@ -1007,8 +1007,8 @@ namespace MWGui
         bool gameRunning
             = MWBase::Environment::get().getStateManager()->getState() != MWBase::StateManager::State_NoGame;
 
-        if (gameRunning)
-            updateMap();
+        // if (gameRunning)
+        //     updateMap();
 
         if (!mGuiModes.empty())
         {
@@ -1107,9 +1107,9 @@ namespace MWGui
                 messageBox("#{sNotifyMessage59}");
         }
 
-        mDragAndDrop->onFrame();
+        // mDragAndDrop->onFrame();
 
-        mHud->onFrame(frameDuration);
+        // mHud->onFrame(frameDuration);
 
         mPostProcessorHud->onFrame(frameDuration);
 
@@ -1826,7 +1826,7 @@ namespace MWGui
 
     bool WindowManager::setHudVisibility(bool show)
     {
-        mHudEnabled = show;
+        mHudEnabled = false;
         updateVisible();
         mMessageBoxManager->setVisible(mHudEnabled);
         return mHudEnabled;

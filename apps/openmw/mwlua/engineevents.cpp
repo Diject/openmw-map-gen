@@ -104,8 +104,10 @@ namespace MWLua
 
         void operator()(const OnNewExterior& event) const { mGlobalScripts.onNewExterior(GCell{ &event.mCell }); }
 
+        void operator()(const OnFreeFrame& event) const { mGlobalScripts.onFreeFrame(); }
         void operator()(const OnMapExtracted& event) const { mGlobalScripts.onMapExtracted(GCell{ &event.mCell }); }
         void operator()(const OnWorldMapExtracted& event) const { mGlobalScripts.onWorldMapExtracted(); }
+        void operator()(const OnTileMapExtracted& event) const { mGlobalScripts.onTileMapExtracted(); }
 
         void operator()(const OnAnimationTextKey& event) const
         {

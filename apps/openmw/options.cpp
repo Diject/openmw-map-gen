@@ -114,7 +114,7 @@ namespace OpenMW
         //     "clear temporary tile files after tilemap generation");
 
         addOption("clear-output-dirs", bpo::value<bool>()->implicit_value(true),
-            "clear output directories (png and yaml files) before starting");
+            "clear output directories before starting");
 
         addOption("tilemap-downscale-factor", bpo::value<int>()->default_value(8),
             "downscale factor for tilemap generation (must be power of 2, default: 8, 0 - disabled)");

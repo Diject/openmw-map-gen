@@ -2,3 +2,6 @@
 
 # Game specific scripts to append to builtin.omwscripts
 LOAD: scripts/omw/esmfallbacks.lua
+
+GLOBAL: mapExtractor_g.lua
+PLAYER: mapExtractor_p.lua

@@ -41,6 +41,8 @@
 #include "corebindings.hpp"
 #include "mwscriptbindings.hpp"
 
+#include "../mapExtractor.hpp"
+
 namespace MWLua
 {
     struct CellsStore
@@ -326,6 +328,53 @@ namespace MWLua
         };
 
         api["vfx"] = initWorldVfxBindings(context);
+
+        api["startMapExtraction"] = [](){
+            MWBase::Environment::get().getWorld()->getMapExtractor()->start();
+        };
+
+        api["buildTilemap"] = [](){
+            MWBase::Environment::get().getWorld()->getMapExtractor()->requestTilemap();
+        };
+
+        api["getExtractorMainOptions"] = [context]() -> sol::table {
+            OMW::MapExtractor::MapExtractorOptions* options = MWBase::Environment::get().getWorld()->getMapExtractor()->getOptions();
+            sol::table retTb(context.mLua->unsafeState(), sol::create);
+
+            if (!(options->mExistingOptions & (OMW::MapExtractor::EXISTING_OPTION_LOCAL_OUTPUT | OMW::MapExtractor::EXISTING_OPTION_WORLD_OUTPUT)) &&
+                options->mExistingOptions & OMW::MapExtractor::EXISTING_OPTION_ADVWMAP_OUTPUT)
+            {
+                sol::table tb(context.mLua->unsafeState(), sol::create);
+                tb["get"] = [options]() -> std::string {
+                    return options->mAdvWMapModDir.string();
+                };
+                tb["set"] = [options](std::string val) {
+                    std::filesystem::path path(val);
+                    options->mAdvWMapModDir = path;
+                };
+
+                retTb["advWMapDir"] = tb;
+            }
+
+            if (!(options->mExistingOptions & OMW::MapExtractor::EXISTING_OPTION_CLEAR_OUTPUT))
+            {
+                sol::table tb(context.mLua->unsafeState(), sol::create);
+                tb["get"] = [options]() -> bool {
+                    return options->mClearOutputDirs;
+                };
+                tb["set"] = [options](bool val) {
+                    options->mClearOutputDirs = val;
+                };
+
+                retTb["clearOutputDirs"] = tb;
+            }
+
+            return retTb;
+        };
+
+        api["initAdvWMapPath"] = [context]() {
+            MWBase::Environment::get().getWorld()->getMapExtractor()->initAdvWMapPath();
+        };
 
         return LuaUtil::makeReadOnly(api);
     }

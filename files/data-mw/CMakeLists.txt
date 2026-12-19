@@ -22,6 +22,10 @@ set(BUILTIN_DATA_MW_FILES
     l10n/OMWEngine/gmst.yaml
 
     scripts/omw/esmfallbacks.lua
+
+    borders.lua
+    mapExtractor_g.lua
+    mapExtractor_p.lua
 )
 
 foreach (f ${BUILTIN_DATA_MW_FILES})

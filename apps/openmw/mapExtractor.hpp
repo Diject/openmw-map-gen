@@ -105,6 +105,9 @@ namespace OMW
 
         void requestLocalMap(MWWorld::CellStore* cell);
 
+        void requestTilemap();
+
+        bool initAdvWMapPath();
 
         void setOptions(MapExtractorOptions* options)
         {
@@ -122,9 +125,11 @@ namespace OMW
         bool mEnabled;
         bool mRequested;
         bool mWorldRequested;
+        bool mTilemapRequested;
         bool mDone;
         int mIterations;
         int mWaitFrames;
+        bool mUsesAdvWMapPath;
 
         osg::ref_ptr<osgDB::Options> mOSGoptions;
 

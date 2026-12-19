@@ -58,9 +58,11 @@ namespace OMW
         , mRequested(false)
         , mDone(false)
         , mWorldRequested(false)
+        , mTilemapRequested(false)
         , mCell(nullptr)
         , mWaitFrames(0)
         , mIterations(0)
+        , mUsesAdvWMapPath(false)
     {}
 
 
@@ -85,8 +87,6 @@ namespace OMW
         mGlobalMap->buildImage(64 / mOptions->mWorldMapPixelsPerCell);
         mWorldRequested = true;
 
-        buildAndSaveTilemapTexture();
-
         mEnabled = true;
         mWaitFrames = 0;
     }
@@ -109,6 +109,29 @@ namespace OMW
         mIterations = 0;
         mRequested = true;
         mDone = false;
+    }
+
+
+    void MapExtractor::requestTilemap()
+    {
+        mTilemapRequested = true;
+    }
+
+
+    bool MapExtractor::initAdvWMapPath()
+    {
+        if (!(mOptions->mExistingOptions & OMW::MapExtractor::EXISTING_OPTION_ADVWMAP_OUTPUT) ||
+                mUsesAdvWMapPath)
+            return false;
+
+        mOptions->mWorldMapOutput = mOptions->mAdvWMapModDir / mOptions->mWorldMapOutput;
+        mOptions->mTileMapOutput = mOptions->mAdvWMapModDir / mOptions->mTileMapOutput;
+        mOptions->mTempTileMapOutput = mOptions->mAdvWMapModDir / mOptions->mTempTileMapOutput;
+        mOptions->mLocalMapOutput = mOptions->mAdvWMapModDir / mOptions->mLocalMapOutput;
+
+        mUsesAdvWMapPath = true;
+
+        return true;
     }
 
 
@@ -773,8 +796,19 @@ namespace OMW
 
     void MapExtractor::onFrame()
     {
-        if (!mEnabled || mDone)
+        if (mTilemapRequested)
+        {
+            mTilemapRequested = false;
+            buildAndSaveTilemapTexture();
+            MWBase::Environment::get().getLuaManager()->tileMapExtracted();
             return;
+        }
+
+        if (!mEnabled || mDone)
+        {
+            MWBase::Environment::get().getLuaManager()->freeFrame();
+            return;
+        }
 
         if (mWorldRequested)
         {
@@ -789,7 +823,7 @@ namespace OMW
         {
             mRequested = false;
             mIterations = 0;
-            if (mLocalMap->requestMap(mCell))
+            if (mCell && mLocalMap->requestMap(mCell))
             {
                 mWaitFrames = 2;
                 return;
@@ -808,7 +842,7 @@ namespace OMW
             return;
         }
 
-        if (saveCellTexture(mCell) || ++mIterations > 10)
+        if (++mIterations > 5 || saveCellTexture(mCell))
         {
             mDone = true;
             MWBase::Environment::get().getLuaManager()->mapExtracted(*mCell);

@@ -101,8 +101,10 @@ namespace MWBase
             bool isHealth, const osg::Vec3f& hitPos, bool successful, MWMechanics::DamageSourceType)
             = 0;
         virtual void exteriorCreated(MWWorld::CellStore& cell) = 0;
+        virtual void freeFrame() = 0;
         virtual void mapExtracted(MWWorld::CellStore& cell) = 0;
         virtual void worldMapExtracted() = 0;
+        virtual void tileMapExtracted() = 0;
         virtual void actorDied(const MWWorld::Ptr& actor) = 0;
         virtual void onDialogueResponse(
             const MWWorld::Ptr& actor, const ESM::DialInfo& info, const ESM::Dialogue& record)
