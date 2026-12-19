@@ -3,9 +3,12 @@
 #include <cstdint>
 
 #include <osg/ComputeBoundsVisitor>
+#include <osg/Geometry>
 #include <osg/Fog>
 #include <osg/Image>
 #include <osg/PolygonMode>
+#include <osg/Program>
+#include <osg/Shader>
 #include <osg/Texture2D>
 
 #include <osgDB/ReadFile>
@@ -55,6 +58,20 @@ namespace
 
 namespace MWRender
 {
+    class LocalMapAlphaRenderToTexture : public SceneUtil::RTTNode
+    {
+    public:
+        LocalMapAlphaRenderToTexture(osg::ref_ptr<osg::Program> shaderProgram, int res, osg::Texture* colorTexture,
+            osg::Texture* depthTexture);
+
+        void setDefaults(osg::Camera* camera) override;
+
+        osg::ref_ptr<osg::Texture> mColorTexture;
+        osg::ref_ptr<osg::Texture> mDepthTexture;
+        osg::ref_ptr<osg::Geometry> mFullscreenGeometry;
+        bool mActive = true;
+    };
+
     class LocalMapRenderToTexture : public SceneUtil::RTTNode
     {
     public:
@@ -66,7 +83,15 @@ namespace MWRender
         osg::Node* mSceneRoot;
         osg::Matrix mProjectionMatrix;
         osg::Matrix mViewMatrix;
+        osg::ref_ptr<osg::Node> mAlphaRTT;
         bool mActive;
+    };
+
+    class AlphaCameraLocalUpdateCallback
+        : public SceneUtil::NodeCallback<AlphaCameraLocalUpdateCallback, LocalMapAlphaRenderToTexture*>
+    {
+    public:
+        void operator()(LocalMapAlphaRenderToTexture* node, osg::NodeVisitor* nv);
     };
 
     class CameraLocalUpdateCallback
@@ -90,12 +115,43 @@ namespace MWRender
         mSceneRoot = find.mFoundNode;
         if (!mSceneRoot)
             throw std::runtime_error("no scene root found");
+
+        mAlphaShaderProgram = new osg::Program;
+        mAlphaShaderProgram->addShader(new osg::Shader(osg::Shader::VERTEX, R"(
+            #version 120
+            varying vec2 uv;
+            void main()
+            {
+                gl_Position = gl_Vertex;
+                uv = gl_MultiTexCoord0.st;
+            }
+        )"));
+        mAlphaShaderProgram->addShader(new osg::Shader(osg::Shader::FRAGMENT, R"(
+            #version 120
+            uniform sampler2D colorMap;
+            uniform sampler2D depthMap;
+            uniform int reversedZ;
+            varying vec2 uv;
+            void main()
+            {
+                vec3 color = texture2D(colorMap, uv).rgb;
+                float depth = texture2D(depthMap, uv).r;
+                float alpha = reversedZ != 0 ? depth : 1.0 - depth;
+                if ((reversedZ != 0 && depth <= 0.000001) || (reversedZ == 0 && depth >= 0.999999))
+                    alpha = 0.0;
+                gl_FragColor = vec4(color, clamp(alpha, 0.0, 1.0));
+            }
+        )"));
     }
 
     LocalMap::~LocalMap()
     {
         for (auto& rtt : mLocalMapRTTs)
+        {
+            if (rtt->mAlphaRTT)
+                mRoot->removeChild(rtt->mAlphaRTT.get());
             mRoot->removeChild(rtt);
+        }
     }
 
     const osg::Vec2f LocalMap::rotatePoint(const osg::Vec2f& point, const osg::Vec2f& center, const float angle) const
@@ -180,10 +236,34 @@ namespace MWRender
 
         MapSegment& segment = mInterior ? mInteriorSegments[std::make_pair(segmentX, segmentY)]
                                         : mExteriorSegments[std::make_pair(segmentX, segmentY)];
-        segment.mMapTexture = static_cast<osg::Texture2D*>(mLocalMapRTTs.back()->getColorTexture(nullptr));
         if (useRGBA)
-            segment.mMapTexture->setInternalFormat(GL_RGBA);
-        segment.mCamera = static_cast<osg::Camera*>(mLocalMapRTTs.back()->getCamera(nullptr));
+            rttNode->setColorBufferInternalFormat(GL_RGBA);
+
+        osg::Texture2D* colorTexture = static_cast<osg::Texture2D*>(mLocalMapRTTs.back()->getColorTexture(nullptr));
+
+        if (useRGBA)
+        {
+            osg::Camera* captureCamera = static_cast<osg::Camera*>(mLocalMapRTTs.back()->getCamera(nullptr));
+            osg::StateSet* captureStateSet = captureCamera->getOrCreateStateSet();
+            captureStateSet->setDefine("FORCE_OPAQUE", "1", osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE);
+            osg::ref_ptr<SceneUtil::AutoDepth> depth = new SceneUtil::AutoDepth;
+            depth->setWriteMask(true);
+            captureStateSet->setAttributeAndModes(depth, osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE);
+
+            auto* alphaRTT = new LocalMapAlphaRenderToTexture(mAlphaShaderProgram, mMapResolution, colorTexture,
+                mLocalMapRTTs.back()->getDepthTexture(nullptr));
+            rttNode->mAlphaRTT = alphaRTT;
+            mRoot->addChild(alphaRTT);
+
+            segment.mMapTexture = static_cast<osg::Texture2D*>(alphaRTT->getColorTexture(nullptr));
+            segment.mCamera = static_cast<osg::Camera*>(alphaRTT->getCamera(nullptr));
+        }
+        else
+        {
+            segment.mMapTexture = colorTexture;
+            segment.mCamera = static_cast<osg::Camera*>(mLocalMapRTTs.back()->getCamera(nullptr));
+        }
+
         segment.mMapImage = new osg::Image;
         segment.mMapImage->setPixelFormat(useRGBA ? GL_RGBA : GL_RGB);
         segment.mMapImage->setDataType(GL_UNSIGNED_BYTE);
@@ -279,6 +359,8 @@ namespace MWRender
         {
             if (!(*it)->mActive)
             {
+                if ((*it)->mAlphaRTT)
+                    mRoot->removeChild((*it)->mAlphaRTT.get());
                 mRoot->removeChild(*it);
                 it = mLocalMapRTTs.erase(it);
             }
@@ -788,6 +870,58 @@ namespace MWRender
         setDepthBufferInternalFormat(GL_DEPTH24_STENCIL8);
     }
 
+    LocalMapAlphaRenderToTexture::LocalMapAlphaRenderToTexture(osg::ref_ptr<osg::Program> shaderProgram, int res,
+            osg::Texture* colorTexture, osg::Texture* depthTexture)
+        : RTTNode(res, res, 0, false, 1, StereoAwareness::Unaware_MultiViewShaders, false)
+        , mColorTexture(colorTexture)
+        , mDepthTexture(depthTexture)
+        , mFullscreenGeometry(new osg::Geometry)
+    {
+        setNodeMask(Mask_RenderToTexture);
+        setColorBufferInternalFormat(GL_RGBA);
+        mFullscreenGeometry->setUseDisplayList(false);
+        mFullscreenGeometry->setUseVertexBufferObjects(true);
+
+        osg::ref_ptr<osg::Vec3Array> vertices = new osg::Vec3Array;
+        vertices->push_back(osg::Vec3(-1.f, -1.f, 0.f));
+        vertices->push_back(osg::Vec3(3.f, -1.f, 0.f));
+        vertices->push_back(osg::Vec3(-1.f, 3.f, 0.f));
+        mFullscreenGeometry->setVertexArray(vertices);
+
+        osg::ref_ptr<osg::Vec2Array> texCoords = new osg::Vec2Array;
+        texCoords->push_back(osg::Vec2(0.f, 0.f));
+        texCoords->push_back(osg::Vec2(2.f, 0.f));
+        texCoords->push_back(osg::Vec2(0.f, 2.f));
+        mFullscreenGeometry->setTexCoordArray(0, texCoords);
+        mFullscreenGeometry->addPrimitiveSet(new osg::DrawArrays(osg::PrimitiveSet::TRIANGLES, 0, 3));
+
+        osg::StateSet* stateset = mFullscreenGeometry->getOrCreateStateSet();
+        stateset->setAttributeAndModes(shaderProgram, osg::StateAttribute::ON);
+        stateset->setTextureAttributeAndModes(0, mColorTexture, osg::StateAttribute::ON);
+        stateset->setTextureAttributeAndModes(1, mDepthTexture, osg::StateAttribute::ON);
+        stateset->addUniform(new osg::Uniform("colorMap", 0));
+        stateset->addUniform(new osg::Uniform("depthMap", 1));
+        stateset->addUniform(new osg::Uniform("reversedZ", SceneUtil::AutoDepth::isReversed() ? 1 : 0));
+        stateset->setMode(GL_BLEND, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
+        stateset->setMode(GL_DEPTH_TEST, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
+        stateset->setMode(GL_CULL_FACE, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
+
+        setUpdateCallback(new AlphaCameraLocalUpdateCallback);
+    }
+
+    void LocalMapAlphaRenderToTexture::setDefaults(osg::Camera* camera)
+    {
+        camera->setReferenceFrame(osg::Camera::ABSOLUTE_RF);
+        camera->setRenderTargetImplementation(osg::Camera::FRAME_BUFFER_OBJECT);
+        camera->setClearColor(osg::Vec4(0.f, 0.f, 0.f, 0.f));
+        camera->setClearMask(GL_COLOR_BUFFER_BIT);
+        camera->setComputeNearFarMode(osg::Camera::DO_NOT_COMPUTE_NEAR_FAR);
+        camera->setProjectionMatrix(osg::Matrix::identity());
+        camera->setViewMatrix(osg::Matrix::identity());
+        camera->setNodeMask(Mask_RenderToTexture);
+        camera->addChild(mFullscreenGeometry);
+    }
+
     void LocalMapRenderToTexture::setDefaults(osg::Camera* camera)
     {
         // Disable small feature culling, it's not going to be reliable for this camera
@@ -853,6 +987,15 @@ namespace MWRender
 
         // Rtt-nodes do not forward update traversal to their cameras so we can traverse safely.
         // Traverse in case there are nested callbacks.
+        traverse(node, nv);
+    }
+
+    void AlphaCameraLocalUpdateCallback::operator()(LocalMapAlphaRenderToTexture* node, osg::NodeVisitor* nv)
+    {
+        if (!node->mActive)
+            node->setNodeMask(0);
+
+        node->mActive = false;
         traverse(node, nv);
     }
 
