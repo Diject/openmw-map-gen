@@ -437,10 +437,11 @@ namespace MWWorld
                 }
                 else if (n.toInt() == ESM::REC_LUAL)
                 {
-                    ESM::LuaScriptsCfg cfg;
-                    cfg.load(esm);
-                    cfg.adjustRefNums(esm);
-                    mLuaContent.push_back(std::move(cfg));
+                    esm.skipRecord();
+                    // ESM::LuaScriptsCfg cfg;
+                    // cfg.load(esm);
+                    // cfg.adjustRefNums(esm);
+                    // mLuaContent.push_back(std::move(cfg));
                 }
                 else
                 {

@@ -6,6 +6,7 @@
 #include <components/misc/rng.hpp>
 #include <components/platform/platform.hpp>
 #include <components/version/version.hpp>
+#include <components/settings/values.hpp>
 
 #include "mwgui/debugwindow.hpp"
 
@@ -13,6 +14,8 @@
 #include "options.hpp"
 
 #include <boost/program_options/variables_map.hpp>
+
+#include "mapExtractor.hpp"
 
 #if defined(_WIN32)
 #include <components/misc/windows.hpp>
@@ -70,9 +73,25 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
 
     Settings::Manager::load(cfgMgr);
 
+    Settings::video().mWindowMode.set(Settings::WindowMode::Windowed);
+    Settings::video().mResolutionX.set(640);
+    Settings::video().mResolutionY.set(480);
+    Settings::video().mGamma.set(1.f);
+    Settings::postProcessing().mEnabled.set(false);
+    Settings::terrain().mDistantTerrain.set(false);
+    Settings::cells().mPreloadEnabled.set(false);
+    Settings::groundcover().mEnabled.set(false);
+    Settings::cells().mPreloadEnabled.set(false);
+    Settings::navigator().mEnable.set(false);
+    Settings::gui().mScalingFactor.set(1.0f);
+    Settings::windows().mMapPin.set(false);
+    Settings::windows().mStatsPin.set(false);
+    Settings::windows().mSpellsPin.set(false);
+    Settings::windows().mInventoryPin.set(false);
+
     MWGui::DebugWindow::startLogRecording();
 
-    engine.setGrabMouse(!variables["no-grab"].as<bool>());
+    engine.setGrabMouse(false);
 
     // Font encoding settings
     std::string encoding(variables["encoding"].as<std::string>());
@@ -111,6 +130,7 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
     }
     engine.addContentFile("builtin.omwscripts");
     std::set<std::string> contentDedupe{ "builtin.omwscripts" };
+    bool hasAdvWMapMod = false;
     for (const auto& contentFile : content)
     {
         if (!contentDedupe.insert(contentFile).second)
@@ -118,18 +138,41 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
             Log(Debug::Error) << "Content file specified more than once: " << contentFile << ". Aborting...";
             return false;
         }
+
+        if (contentFile == "Advanced World Map.omwscripts")
+            hasAdvWMapMod = true;
     }
 
     for (auto& file : content)
     {
+        if (file.ends_with(".omwscripts"))
+        {
+            continue;
+        }
+
         engine.addContentFile(file);
     }
 
-    StringsVector groundcover = variables["groundcover"].as<StringsVector>();
-    for (auto& file : groundcover)
+    engine.initMapExtractorOptions(variables);
+    if (hasAdvWMapMod)
     {
-        engine.addGroundcoverFile(file);
+        for (const auto& dataDir : dataDirs)
+        {
+            std::filesystem::path contentPath = dataDir / Misc::StringUtils::stringToU8String("Advanced World Map.omwscripts");
+            if (std::filesystem::exists(contentPath))
+            {
+                engine.getMapExtractorOptions()->mAdvWMapModDir = dataDir;
+                engine.getMapExtractorOptions()->mExistingOptions |= 1 << 3;
+                break;
+            }
+        }
     }
+
+    // StringsVector groundcover = variables["groundcover"].as<StringsVector>();
+    // for (auto& file : groundcover)
+    // {
+    //     engine.addGroundcoverFile(file);
+    // }
 
     if (variables.count("lua-scripts"))
     {
@@ -138,10 +181,10 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
     }
 
     // startup-settings
-    engine.setCell(variables["start"].as<std::string>());
-    engine.setSkipMenu(variables["skip-menu"].as<bool>(), variables["new-game"].as<bool>());
-    if (!variables["skip-menu"].as<bool>() && variables["new-game"].as<bool>())
-        Log(Debug::Warning) << "Warning: new-game used without skip-menu -> ignoring it";
+    engine.setCell("Seyda Neen");
+    engine.setSkipMenu(true, false);
+    // if (!variables["skip-menu"].as<bool>() && variables["new-game"].as<bool>())
+    //     Log(Debug::Warning) << "Warning: new-game used without skip-menu -> ignoring it";
 
     // scripts
     engine.setCompileAll(variables["script-all"].as<bool>());
@@ -153,7 +196,7 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
 
     // other settings
     Fallback::Map::init(variables["fallback"].as<Fallback::FallbackMap>().mMap);
-    engine.setSoundUsage(!variables["no-sound"].as<bool>());
+    engine.setSoundUsage(false);
     engine.setActivationDistanceOverride(variables["activate-dist"].as<int>());
     engine.enableFontExport(variables["export-fonts"].as<bool>());
     engine.setRandomSeed(variables["random-seed"].as<unsigned int>());

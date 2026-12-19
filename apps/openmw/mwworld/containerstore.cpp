@@ -708,10 +708,10 @@ int MWWorld::ContainerStore::remove(const Ptr& item, int count, bool equipReplac
 
 void MWWorld::ContainerStore::fill(const ESM::InventoryList& items, const ESM::RefId& owner, Misc::Rng::Generator& prng)
 {
-    for (const ESM::ContItem& iter : items.mList)
-    {
-        addInitialItem(iter.mItem, owner, iter.mCount, &prng);
-    }
+    // for (const ESM::ContItem& iter : items.mList)
+    // {
+    //     addInitialItem(iter.mItem, owner, iter.mCount, &prng);
+    // }
 
     flagAsModified();
     mResolved = true;
@@ -720,10 +720,10 @@ void MWWorld::ContainerStore::fill(const ESM::InventoryList& items, const ESM::R
 void MWWorld::ContainerStore::fillNonRandom(const ESM::InventoryList& items, const ESM::RefId& owner, unsigned int seed)
 {
     mSeed = seed;
-    for (const ESM::ContItem& iter : items.mList)
-    {
-        addInitialItem(iter.mItem, owner, iter.mCount, nullptr);
-    }
+    // for (const ESM::ContItem& iter : items.mList)
+    // {
+    //     addInitialItem(iter.mItem, owner, iter.mCount, nullptr);
+    // }
 
     flagAsModified();
     mResolved = false;

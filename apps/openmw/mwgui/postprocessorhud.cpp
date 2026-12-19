@@ -245,9 +245,9 @@ namespace MWGui
 
     void PostProcessorHud::onClose()
     {
-        Settings::ShaderManager::get().save();
-        Settings::Manager::saveUser(mCfgMgr.getUserConfigPath() / "settings.cfg");
-        toggleMode(Settings::ShaderManager::Mode::Normal);
+        // Settings::ShaderManager::get().save();
+        // Settings::Manager::saveUser(mCfgMgr.getUserConfigPath() / "settings.cfg");
+        // toggleMode(Settings::ShaderManager::Mode::Normal);
     }
 
     void PostProcessorHud::onResChange(int width, int height)

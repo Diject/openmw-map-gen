@@ -81,6 +81,19 @@ namespace MWRender
 
         void asyncWritePng();
 
+        void buildImage(const int pixelsPerCell);
+
+        int mCellSize;
+        int mWidth;
+        int mHeight;
+        int mMinX, mMaxX, mMinY, mMaxY;
+
+        osg::Vec4 mWaterColor;
+        osg::Vec4 mOutlineColor;
+
+        osg::ref_ptr<osg::Image> mImage;
+        osg::ref_ptr<osg::Image> mAlphaImage;
+
     private:
         struct WritePng;
 
@@ -125,11 +138,6 @@ namespace MWRender
         std::shared_ptr<SceneUtil::WorkQueue> mWorkQueue;
         std::shared_ptr<CreateMapWorkItem> mWorkItem;
         std::shared_ptr<WritePng> mWritePng;
-
-        int mWidth;
-        int mHeight;
-
-        int mMinX, mMaxX, mMinY, mMaxY;
     };
 
 }

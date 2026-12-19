@@ -364,11 +364,8 @@ ToUTF8::FromType ToUTF8::calculateEncoding(std::string_view encodingName)
         return ToUTF8::WINDOWS_1250;
     else if (encodingName == "win1251")
         return ToUTF8::WINDOWS_1251;
-    else if (encodingName == "win1252")
-        return ToUTF8::WINDOWS_1252;
     else
-        throw std::runtime_error(
-            "Unknown encoding '" + std::string(encodingName) + "', see openmw --help for available options.");
+        return ToUTF8::WINDOWS_1252;
 }
 
 std::string ToUTF8::encodingUsingMessage(std::string_view encodingName)
@@ -377,9 +374,6 @@ std::string ToUTF8::encodingUsingMessage(std::string_view encodingName)
         return "Using Central and Eastern European font encoding.";
     else if (encodingName == "win1251")
         return "Using Cyrillic font encoding.";
-    else if (encodingName == "win1252")
-        return "Using default (English) font encoding.";
     else
-        throw std::runtime_error(
-            "Unknown encoding '" + std::string(encodingName) + "', see openmw --help for available options.");
+        return "Using default (English) font encoding.";
 }

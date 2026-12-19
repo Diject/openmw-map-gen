@@ -95,6 +95,42 @@ namespace OpenMW
         addOption("random-seed", bpo::value<unsigned int>()->default_value(Misc::Rng::generateDefaultSeed()),
             "seed value for random number generator");
 
+        addOption("world-map-output", bpo::value<std::string>(),
+            "directory to save world map texture (default: textures/advanced_world_map/custom)");
+
+        addOption("local-map-output", bpo::value<std::string>(),
+            "directory to save local map textures (default: textures/advanced_world_map/local)");
+
+        addOption("output-image-format", bpo::value<std::string>(),
+            "image format for saved map textures (for example: \"png\", \"dds\"; requires an available OSG writer plugin; default: \"dds\")");
+
+        addOption("output-image-options", bpo::value<std::string>()->default_value(""),
+            "option string passed to osgDB::Options when saving map textures");
+
+        // addOption("overwrite-maps", bpo::value<bool>()->implicit_value(true)->default_value(false),
+        //     "overwrite existing map files during extraction");
+
+        // addOption("clear-temp-data", bpo::value<bool>()->implicit_value(true)->default_value(false),
+        //     "clear temporary tile files after tilemap generation");
+
+        addOption("clear-output-dirs", bpo::value<bool>()->implicit_value(true),
+            "clear output directories (png and yaml files) before starting");
+
+        addOption("tilemap-downscale-factor", bpo::value<int>()->default_value(8),
+            "downscale factor for tilemap generation (must be power of 2, default: 8, 0 - disabled)");
+
+        addOption("world-map-pixelsPerCell", bpo::value<int>()->default_value(32),
+            "pixel size for one cell on the world map texture. [1-64]. Default: 32");
+
+        addOption("world-map-border", bpo::value<int>()->default_value(2),
+            "border size around territories above 0 on the world map texture. 0 - disabled. Default: 2");
+
+        addOption("local-map-size", bpo::value<int>()->default_value(256),
+            "size of local map images in pixels. Default: 256");
+
+        addOption("interior-single-image", bpo::value<bool>()->implicit_value(true)->default_value(false),
+            "save each interior map as a single image instead of splitting it into local-map-size chunks");
+
         return desc;
     }
 }

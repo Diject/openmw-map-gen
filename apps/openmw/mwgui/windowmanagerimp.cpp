@@ -66,6 +66,7 @@
 #include "../mwbase/world.hpp"
 
 #include "../mwrender/localmap.hpp"
+#include "../mwrender/globalmap.hpp"
 #include "../mwrender/renderingmanager.hpp"
 #include "../mwrender/vismask.hpp"
 
@@ -1124,31 +1125,31 @@ namespace MWGui
 
     void WindowManager::changeCell(const MWWorld::CellStore* cell)
     {
-        mMap->requestMapRender(cell);
+        // mMap->requestMapRender(cell);
 
-        std::string name{ MWBase::Environment::get().getWorld()->getCellName(cell) };
+        // std::string name{ MWBase::Environment::get().getWorld()->getCellName(cell) };
 
-        mMap->setCellName(name);
-        mHud->setCellName(name);
-        auto cellCommon = cell->getCell();
+        // mMap->setCellName(name);
+        // mHud->setCellName(name);
+        // auto cellCommon = cell->getCell();
 
-        if (cellCommon->isExterior())
-        {
-            if (!cellCommon->getNameId().empty())
-                mMap->addVisitedLocation(name, cellCommon->getGridX(), cellCommon->getGridY());
+        // if (cellCommon->isExterior())
+        // {
+        //     if (!cellCommon->getNameId().empty())
+        //         mMap->addVisitedLocation(name, cellCommon->getGridX(), cellCommon->getGridY());
 
-            mMap->cellExplored(cellCommon->getGridX(), cellCommon->getGridY());
-        }
-        else
-        {
-            osg::Vec3f worldPos;
-            if (!MWBase::Environment::get().getWorld()->findInteriorPositionInWorldSpace(cell, worldPos))
-                worldPos = MWBase::Environment::get().getWorld()->getPlayer().getLastKnownExteriorPosition();
-            else
-                MWBase::Environment::get().getWorld()->getPlayer().setLastKnownExteriorPosition(worldPos);
-            mMap->setGlobalMapPlayerPosition(worldPos.x(), worldPos.y());
-        }
-        setActiveMap(*cellCommon);
+        //     mMap->cellExplored(cellCommon->getGridX(), cellCommon->getGridY());
+        // }
+        // else
+        // {
+        //     osg::Vec3f worldPos;
+        //     if (!MWBase::Environment::get().getWorld()->findInteriorPositionInWorldSpace(cell, worldPos))
+        //         worldPos = MWBase::Environment::get().getWorld()->getPlayer().getLastKnownExteriorPosition();
+        //     else
+        //         MWBase::Environment::get().getWorld()->getPlayer().setLastKnownExteriorPosition(worldPos);
+        //     mMap->setGlobalMapPlayerPosition(worldPos.x(), worldPos.y());
+        // }
+        // setActiveMap(*cellCommon);
     }
 
     void WindowManager::setActiveMap(const MWWorld::Cell& cell)
@@ -2810,5 +2811,15 @@ namespace MWGui
     {
         for (const auto& window : mWindows)
             window->onInventoryUpdate(ptr);
+    }
+
+    MWRender::LocalMap* WindowManager::getLocalMapRenderer()
+    {
+        return mLocalMapRender.get();
+    }
+
+    MWRender::GlobalMap* WindowManager::getGlobalMapRenderer()
+    {
+        return mMap->getGlobalMapRenderer();
     }
 }

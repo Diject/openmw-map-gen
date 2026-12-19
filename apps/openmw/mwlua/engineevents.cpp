@@ -104,6 +104,9 @@ namespace MWLua
 
         void operator()(const OnNewExterior& event) const { mGlobalScripts.onNewExterior(GCell{ &event.mCell }); }
 
+        void operator()(const OnMapExtracted& event) const { mGlobalScripts.onMapExtracted(GCell{ &event.mCell }); }
+        void operator()(const OnWorldMapExtracted& event) const { mGlobalScripts.onWorldMapExtracted(); }
+
         void operator()(const OnAnimationTextKey& event) const
         {
             MWWorld::Ptr actor = getPtr(event.mActor);

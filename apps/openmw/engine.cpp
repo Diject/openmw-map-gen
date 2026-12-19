@@ -676,6 +676,8 @@ OMW::Engine::~Engine()
         mWindow = nullptr;
     }
 
+    mMapExtractor = nullptr;
+
     SDL_Quit();
 
     Log(Debug::Info) << "Quitting peacefully.";
@@ -686,7 +688,10 @@ OMW::Engine::~Engine()
 void OMW::Engine::setDataDirs(const Files::PathContainer& dataDirs)
 {
     mDataDirs = dataDirs;
-    mDataDirs.insert(mDataDirs.begin(), mResDir / "vfs");
+    auto vfsmwDir = mDataDirs.front();
+    mDataDirs.erase(mDataDirs.begin());
+    mDataDirs.insert(mDataDirs.end(), mResDir / "vfs");
+    mDataDirs.push_back(vfsmwDir);
     mFileCollections = Files::Collections(mDataDirs);
 }
 
@@ -1158,6 +1163,11 @@ void OMW::Engine::prepareEngine()
     mWindowManager->initUI();
     mLuaManager->initPostLoad();
 
+    mMapExtractor = std::make_unique<OMW::MapExtractor>(mWindowManager->getLocalMapRenderer(), mWindowManager->getGlobalMapRenderer());
+    mWorld->setMapExtractor(mMapExtractor.get());
+    mMapExtractor->setOptions(mMapExtractorOptions);
+    mMapExtractor->start();
+
     // scripts
     if (mCompileAll)
     {
@@ -1302,6 +1312,8 @@ void OMW::Engine::go()
             timeManager.setRenderingSimulationTime(timeManager.getRenderingSimulationTime() + dt);
         }
 
+        mMapExtractor->onFrame();
+
         if (stats)
         {
             // The delay is required because rendering happens in parallel to the main thread and stats from there is
@@ -1323,9 +1335,9 @@ void OMW::Engine::go()
     mLuaWorker->join();
 
     // Save user settings
-    Settings::Manager::saveUser(mCfgMgr.getUserConfigPath() / "settings.cfg");
-    Settings::ShaderManager::get().save();
-    mLuaManager->savePermanentStorage(mCfgMgr.getUserConfigPath());
+    // Settings::Manager::saveUser(mCfgMgr.getUserConfigPath() / "settings.cfg");
+    // Settings::ShaderManager::get().save();
+    // mLuaManager->savePermanentStorage(mCfgMgr.getUserConfigPath());
 }
 
 void OMW::Engine::setCompileAll(bool all)
@@ -1381,4 +1393,14 @@ void OMW::Engine::setSaveGameFile(const std::filesystem::path& savegame)
 void OMW::Engine::setRandomSeed(unsigned int seed)
 {
     mRandomSeed = seed;
+}
+
+void OMW::Engine::initMapExtractorOptions(boost::program_options::variables_map& variables)
+{
+    mMapExtractorOptions = new MapExtractor::MapExtractorOptions(variables);
+}
+
+OMW::MapExtractor::MapExtractorOptions* OMW::Engine::getMapExtractorOptions()
+{
+    return mMapExtractorOptions;
 }

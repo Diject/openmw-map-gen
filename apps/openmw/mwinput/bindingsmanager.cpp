@@ -702,23 +702,23 @@ namespace MWInput
 
     void BindingsManager::saveBindings()
     {
-        std::string newFileName;
-        try
-        {
-            newFileName = Files::pathToUnicodeString(mUserFile) + ".new";
-            if (mInputBinder->save(newFileName))
-            {
-                std::filesystem::rename(Files::pathFromUnicodeString(newFileName), mUserFile);
-                Log(Debug::Info) << "Saved input bindings: " << mUserFile;
-            }
-            else
-            {
-                Log(Debug::Error) << "Failed to save input bindings to " << newFileName;
-            }
-        }
-        catch (const std::exception& e)
-        {
-            Log(Debug::Error) << "Failed to save input bindings to " << newFileName << ": " << e.what();
-        }
+        // std::string newFileName;
+        // try
+        // {
+        //     newFileName = Files::pathToUnicodeString(mUserFile) + ".new";
+        //     if (mInputBinder->save(newFileName))
+        //     {
+        //         std::filesystem::rename(Files::pathFromUnicodeString(newFileName), mUserFile);
+        //         Log(Debug::Info) << "Saved input bindings: " << mUserFile;
+        //     }
+        //     else
+        //     {
+        //         Log(Debug::Error) << "Failed to save input bindings to " << newFileName;
+        //     }
+        // }
+        // catch (const std::exception& e)
+        // {
+        //     Log(Debug::Error) << "Failed to save input bindings to " << newFileName << ": " << e.what();
+        // }
     }
 }

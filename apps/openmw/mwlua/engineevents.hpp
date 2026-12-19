@@ -54,6 +54,13 @@ namespace MWLua
         {
             MWWorld::CellStore& mCell;
         };
+        struct OnMapExtracted
+        {
+            MWWorld::CellStore& mCell;
+        };
+        struct OnWorldMapExtracted
+        {
+        };
         struct OnAnimationTextKey
         {
             ESM::RefNum mActor;
@@ -102,7 +109,8 @@ namespace MWLua
             LuaUtil::TransformQ mRotation;
         };
         using Event = std::variant<OnActive, OnInactive, OnConsume, OnActivate, OnUseItem, OnNewExterior, OnTeleported,
-            OnAnimationTextKey, OnAnimationEnded, OnSkillUse, OnSkillLevelUp, OnJailTimeServed, OnDropped, OnPlaced>;
+            OnAnimationTextKey, OnAnimationEnded, OnSkillUse, OnSkillLevelUp, OnJailTimeServed, OnDropped, OnPlaced, OnMapExtracted,
+            OnWorldMapExtracted>;
 
         void clear() { mQueue.clear(); }
         void addToQueue(Event e) { mQueue.push_back(std::move(e)); }

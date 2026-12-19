@@ -11,6 +11,8 @@
 #include <components/settings/settings.hpp>
 #include <components/translation/translation.hpp>
 
+#include "mapExtractor.hpp"
+
 #include <osgViewer/Viewer>
 #include <osgViewer/ViewerEventHandlers>
 
@@ -167,6 +169,9 @@ namespace OMW
 
         std::unique_ptr<Stereo::Manager> mStereoManager;
 
+        std::unique_ptr<OMW::MapExtractor> mMapExtractor;
+        OMW::MapExtractor::MapExtractorOptions* mMapExtractorOptions;
+
         bool mSkipMenu;
         bool mUseSound;
         bool mCompileAll;
@@ -273,6 +278,9 @@ namespace OMW
         void setRandomSeed(unsigned int seed);
 
         void setRecastMaxLogLevel(Debug::Level value) { mMaxRecastLogLevel = value; }
+
+        OMW::MapExtractor::MapExtractorOptions* getMapExtractorOptions();
+        void initMapExtractorOptions(boost::program_options::variables_map& variables);
     };
 }
 
