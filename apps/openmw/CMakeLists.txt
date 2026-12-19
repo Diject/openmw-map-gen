@@ -1,4 +1,5 @@
 set(OPENMW_SOURCES
+    dds/savedds.cpp
     engine.cpp
     mapExtractor.cpp
     options.cpp
@@ -10,6 +11,7 @@ set(OPENMW_RESOURCES
 )
 
 set(OPENMW_HEADERS
+    dds/savedds.hpp
     doc.hpp
     engine.hpp
     mapExtractor.hpp

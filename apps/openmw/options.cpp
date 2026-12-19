@@ -101,6 +101,12 @@ namespace OpenMW
         addOption("local-map-output", bpo::value<std::string>(),
             "directory to save local map textures (default: textures/advanced_world_map/local)");
 
+        addOption("output-image-format", bpo::value<std::string>(),
+            "image format for saved map textures (for example: \"png\", \"dds\"; requires an available OSG writer plugin; default: \"dds\")");
+
+        addOption("output-image-options", bpo::value<std::string>()->default_value(""),
+            "option string passed to osgDB::Options when saving map textures");
+
         // addOption("overwrite-maps", bpo::value<bool>()->implicit_value(true)->default_value(false),
         //     "overwrite existing map files during extraction");
 

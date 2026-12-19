@@ -15,8 +15,10 @@
 #include "mwbase/world.hpp"
 #include "mwphysics/raycasting.hpp"
 
+#include "dds/savedds.hpp"
 
-void clearDirectory(const std::filesystem::path& dir)
+
+void clearDirectory(const std::filesystem::path& dir, std::string& ext)
 {
     if (!std::filesystem::exists(dir) || !std::filesystem::is_directory(dir))
         return;
@@ -25,8 +27,8 @@ void clearDirectory(const std::filesystem::path& dir)
     {
         if (entry.is_regular_file())
         {
-            std::string ext = entry.path().extension().string();
-            if (ext == ".png" || ext == ".yaml")
+            std::string fext = entry.path().extension().string();
+            if (fext == ".png" || fext == ".dds" || fext == ".yaml" || fext == ext)
             {
                 std::filesystem::remove(entry.path());
             }
@@ -59,7 +61,6 @@ namespace OMW
         , mCell(nullptr)
         , mWaitFrames(0)
         , mIterations(0)
-        , mOSGoptions(new osgDB::Options("PNG_COMPRESSION 1"))
     {}
 
 
@@ -73,11 +74,13 @@ namespace OMW
 
         if (mOptions->mClearOutputDirs)
         {
-            clearDirectory(mOptions->mLocalMapOutput);
-            clearDirectory(mOptions->mWorldMapOutput);
-            clearDirectory(mOptions->mTileMapOutput);
-            clearDirectory(mOptions->mTempTileMapOutput);
+            clearDirectory(mOptions->mLocalMapOutput, mOptions->mOutputImageFormat);
+            clearDirectory(mOptions->mWorldMapOutput, mOptions->mOutputImageFormat);
+            clearDirectory(mOptions->mTileMapOutput, mOptions->mOutputImageFormat);
+            clearDirectory(mOptions->mTempTileMapOutput, mOptions->mOutputImageFormat);
         }
+
+        saveLocalCellDirInfo();
 
         mGlobalMap->buildImage(64 / mOptions->mWorldMapPixelsPerCell);
         mWorldRequested = true;
@@ -106,6 +109,19 @@ namespace OMW
         mIterations = 0;
         mRequested = true;
         mDone = false;
+    }
+
+
+    bool MapExtractor::writeImage(const osg::Image* image, std::filesystem::path& path)
+    {
+        if (mOptions->mOutputImageFormat == "dds")
+        {
+            return dds::savedds(path, image->data(), image->s(), image->t(), image->getPixelFormat() == GL_RGB ? 24 : 32);
+        }
+        else
+        {
+            return osgDB::writeImageFile(*image, path.string(), mOSGoptions.get());
+        }
     }
 
 
@@ -199,7 +215,7 @@ namespace OMW
         std::ostringstream filename;
         filename << "p(" << gridX << "," << gridY << ").png";
         osgDB::writeImageFile(*previewImage,
-            (mOptions->mTempTileMapOutput / Misc::StringUtils::stringToU8String(filename.str())).string(), mOSGoptions.get());
+            (mOptions->mTempTileMapOutput / Misc::StringUtils::stringToU8String(filename.str())).string(), new osgDB::Options("PNG_COMPRESSION 1"));
     }
 
 
@@ -214,14 +230,28 @@ namespace OMW
             return false;
 
         std::ostringstream filename;
-        filename << "(" << gridX << "," << gridY << ").png";
-        osgDB::writeImageFile(*image,
-            (mOptions->mLocalMapOutput / Misc::StringUtils::stringToU8String(filename.str())).string(), mOSGoptions.get());
+        filename << "(" << gridX << "," << gridY << ").dds";
+        auto path = mOptions->mLocalMapOutput / Misc::StringUtils::stringToU8String(filename.str());
+        if (!writeImage(image, path))
+        {
+            Log(Debug::Error) << "Failed to save \"" << path.string() << "\"";
+        }
 
         if (mOptions->mTilemapDownscaleFactor > 0)
             saveGlobalCellPreviewMap(cell, image, mOptions->mTilemapDownscaleFactor);
 
         return true;
+    }
+
+
+    void MapExtractor::saveLocalCellDirInfo()
+    {
+        std::filesystem::path path = mOptions->mLocalMapOutput / u8"tInfo.yaml";
+        std::ofstream file(path);
+
+        file << "ext: \"." << mOptions->mOutputImageFormat << "\"";
+
+        file.close();
     }
 
 
@@ -259,6 +289,7 @@ namespace OMW
         file << "tSc: " << scale << "\n";
         file << "tS: " << segmentSize << "\n";
         file << "hA: " << "true" << "\n";
+        file << "ext: \"." << mOptions->mOutputImageFormat << "\"\n";
         file << "mBnds:\n";
         file << "  min: [" << boundingBox.xMin() + padding << ", " << boundingBox.yMin() + padding << ", " << boundingBox.zMin() << "]\n";
         file << "  max: [" << boundingBox.xMax() - padding << ", " << boundingBox.yMax() - padding << ", " << boundingBox.zMax() << "]\n";
@@ -376,17 +407,26 @@ namespace OMW
                 if (fdata == nullptr && hasOpaque)
                 {
                     std::ostringstream postfix;
-                    postfix << " [" << x << "," << y << "].png";
+                    postfix << " [" << x << "," << y << "]." << mOptions->mOutputImageFormat;
                     std::u8string filename = Misc::StringUtils::stringToU8String(cellId) + Misc::StringUtils::stringToU8String(postfix.str());
-                    osgDB::writeImageFile(*image, (mOptions->mLocalMapOutput / std::filesystem::u8path(filename)).string(), mOSGoptions.get());
+                    auto path = mOptions->mLocalMapOutput / std::filesystem::u8path(filename);
+                    if (!writeImage(image, path))
+                    {
+                        Log(Debug::Error) << "Failed to save \"" << path.string() << "\"";
+                    }
                 }
             }
         }
 
         if (fullImage != nullptr)
         {
-            std::u8string filename = Misc::StringUtils::stringToU8String(cellId) + u8".png";
-            osgDB::writeImageFile(*fullImage, (mOptions->mLocalMapOutput / std::filesystem::u8path(filename)).string(), mOSGoptions.get());
+            std::u8string filename = Misc::StringUtils::stringToU8String(cellId) + u8"." +
+                Misc::StringUtils::stringToU8String(mOptions->mOutputImageFormat);
+            auto path = mOptions->mLocalMapOutput / std::filesystem::u8path(filename);
+            if (!writeImage(fullImage.get(), path))
+            {
+                Log(Debug::Error) << "Failed to save \"" << path.string() << "\"";
+            }
         }
 
         saveLocalCellInfo(cell, cellId, segmentsX, segmentsY);
@@ -548,10 +588,13 @@ namespace OMW
                     }
 
                     std::ostringstream filename;
-                    filename << "(" << blX << "," << blY << ").png";
+                    filename << "(" << blX << "," << blY << ")." << mOptions->mOutputImageFormat;
                     std::string filenameStr = filename.str();
-                    osgDB::writeImageFile(*blImage,
-                        (dir / Misc::StringUtils::stringToU8String(filenameStr)).string(), mOSGoptions.get());
+                    auto path = dir / Misc::StringUtils::stringToU8String(filenameStr);
+                    if (!writeImage(blImage.get(), path))
+                    {
+                        Log(Debug::Error) << "Failed to save \"" << path.string() << "\"";
+                    }
                     if (fileNames != nullptr)
                     {
                         fileNames->push_back(filenameStr);
@@ -566,7 +609,11 @@ namespace OMW
     {
         drawWorldMapTextureOutline();
 
-        osgDB::writeImageFile(*mGlobalMap->mImage, (mOptions->mWorldMapOutput / u8"map.png").string(), mOSGoptions.get());
+        auto path = mOptions->mWorldMapOutput / u8"map.png";
+        if (!writeImage(mGlobalMap->mImage, path))
+        {
+            Log(Debug::Error) << "Failed to save \"" << path.string() << "\"";
+        }
 
         std::list<std::string> blockFiles = {};
         saveWorldMapTextureBlocks(mGlobalMap->mImage, mOptions->mWorldMapOutput, mOptions->mWorldMapPixelsPerCell, &blockFiles);
@@ -610,6 +657,7 @@ namespace OMW
         file << "  min: " << gridMinY << "\n";
         file << "  max: " << gridMaxY << "\n";
         file << "file: \"map.png\"\n";
+        file << "ext: \"." << mOptions->mOutputImageFormat << "\"\n";
         file << "bColor: [" << bColor.x() << ", " << bColor.y() << ", " << bColor.z() << "]\n";
 
         if (fileNames != nullptr)
@@ -678,7 +726,12 @@ namespace OMW
             }
         }
 
-        osgDB::writeImageFile(*image, (mOptions->mTileMapOutput / u8"map.png").string(), mOSGoptions.get());
+        std::string filename = "map." + mOptions->mOutputImageFormat;
+        auto path = mOptions->mTileMapOutput / Misc::StringUtils::stringToU8String(filename);
+        if (!writeImage(image.get(), path))
+        {
+            Log(Debug::Error) << "Failed to save \"" << path.string() << "\"";
+        }
 
         std::list<std::string> blockFiles = {};
         saveWorldMapTextureBlocks(image, mOptions->mTileMapOutput, pixelsPerCell, &blockFiles);

@@ -38,6 +38,8 @@ namespace OMW
             std::filesystem::path mTempTileMapOutput;
             std::filesystem::path mLocalMapOutput;
             std::filesystem::path mAdvWMapModDir;
+            std::string mOutputImageFormat;
+            std::string mOutputImageOptions;
             int mTilemapDownscaleFactor;
             int mWorldMapPixelsPerCell;
             int mWorldMapBorder;
@@ -78,6 +80,11 @@ namespace OMW
                 else
                     mClearOutputDirs = false;
 
+                mOutputImageFormat = programOptions.count("output-image-format") ? programOptions["output-image-format"].as<std::string>() : "dds";
+                std::transform(mOutputImageFormat.begin(), mOutputImageFormat.end(), mOutputImageFormat.begin(), ::tolower);
+
+                mOutputImageOptions = programOptions["output-image-options"].as<std::string>();
+
                 mTilemapDownscaleFactor = std::bit_ceil(static_cast<unsigned int>((std::clamp(programOptions["tilemap-downscale-factor"].as<int>(), 0, 128))));
                 mWorldMapPixelsPerCell = std::bit_ceil(static_cast<unsigned int>((std::clamp(programOptions["world-map-pixelsPerCell"].as<int>(), 1, 64))));
                 mWorldMapBorder = programOptions["world-map-border"].as<int>();
@@ -102,6 +109,7 @@ namespace OMW
         void setOptions(MapExtractorOptions* options)
         {
             mOptions = options;
+            mOSGoptions = new osgDB::Options(mOptions->mOutputImageOptions);
         }
 
         MapExtractorOptions* getOptions()
@@ -125,6 +133,8 @@ namespace OMW
 
         MWWorld::CellStore* mCell;
 
+        bool writeImage(const osg::Image* image, std::filesystem::path& path);
+
         void saveWorldMapTexture();
         void saveWorldMapTextureBlocks(const osg::ref_ptr<osg::Image>& fullImage, const std::filesystem::path& dir,
             const int pixelsPerCell, std::list<std::string>* fileNames);
@@ -136,6 +146,7 @@ namespace OMW
             float padding, float step);
         void saveGlobalCellPreviewMap(MWWorld::CellStore* cell, osg::Image* image, const unsigned int factor);
         bool saveGlobalCellTexture(MWWorld::CellStore* cell);
+        void saveLocalCellDirInfo();
         void saveLocalCellInfo(MWWorld::CellStore* cell, std::string& cellId, const int segmentsX, const int segmentsY);
         bool saveLocalCellTexture(MWWorld::CellStore* cell);
     };
