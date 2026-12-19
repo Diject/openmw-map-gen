@@ -30,7 +30,7 @@ namespace Constants
     constexpr int CellSizeInUnits = 8192;
     constexpr int ESM4CellSizeInUnits = 4096;
 
-    constexpr float InteriorMapPadding = 500.f;
+    constexpr float InteriorMapPadding = 200.f;
 
     // Size of active cell grid in cells (it is a square with the (2 * CellGridRadius + 1) cells side)
     constexpr int CellGridRadius = 1;
