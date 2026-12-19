@@ -9,6 +9,7 @@
 
 #include <MyGUI_Types.h>
 #include <osg/BoundingBox>
+#include <osg/Program>
 #include <osg/Quat>
 #include <osg/ref_ptr>
 

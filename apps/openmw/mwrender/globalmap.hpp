@@ -7,6 +7,7 @@
 #include <vector>
 
 #include <osg/ref_ptr>
+#include <osg/Vec4>
 
 namespace osg
 {
