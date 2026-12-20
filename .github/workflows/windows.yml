@@ -186,19 +186,19 @@ jobs:
     - name: Store OpenMW build artifacts
       uses: actions/upload-artifact@v6
       with:
-        name: map-extractor-windows-${{ inputs.msvc }}-${{ github.sha }}
+        name: map-extractor-windows-${{ inputs.msvc }}
         path: ${{ github.workspace }}/install/*
 
     - name: Store symbol server artifacts
       uses: actions/upload-artifact@v6
       with:
-        name: map-extractor-windows-${{ inputs.msvc }}-sym-store-${{ github.sha }}
+        name: map-extractor-windows-${{ inputs.msvc }}-sym-store
         path: ${{ github.workspace }}/SymStore/*
 
     - name: Store log etc. artifacts
       uses: actions/upload-artifact@v6
       with:
-        name: map-extractor-windows-${{ inputs.msvc }}-logs-and-stuff-${{ github.sha }}
+        name: map-extractor-windows-${{ inputs.msvc }}-logs-and-stuff
         path: |
           ${{ github.workspace }}/build/compile_commands.json
           ${{ github.workspace }}/build/**/*.log

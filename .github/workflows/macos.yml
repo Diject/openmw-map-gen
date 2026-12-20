@@ -47,6 +47,6 @@ jobs:
     - name: Store dmg
       uses: actions/upload-artifact@v6
       with:
-        name: map-extractor-macos-dmg-${{ env.DMG_IDENTIFIER }}-${{ github.sha }}
+        name: map-extractor-macos-dmg-${{ env.DMG_IDENTIFIER }}
         path: |
           ${{ github.workspace }}/build/OpenMW-*.dmg
