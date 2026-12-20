@@ -315,26 +315,26 @@ namespace MWGui
         if (state == MWBase::StateManager::State_Running)
             buttons.emplace_back("return");
 
-        buttons.emplace_back("newgame");
+        // buttons.emplace_back("newgame");
 
-        if (state == MWBase::StateManager::State_Running
-            && MWBase::Environment::get().getWorld()->getGlobalInt(MWWorld::Globals::sCharGenState) == -1
-            && MWBase::Environment::get().getWindowManager()->isSavingAllowed())
-            buttons.emplace_back("savegame");
+        // if (state == MWBase::StateManager::State_Running
+        //     && MWBase::Environment::get().getWorld()->getGlobalInt(MWWorld::Globals::sCharGenState) == -1
+        //     && MWBase::Environment::get().getWindowManager()->isSavingAllowed())
+        //     buttons.emplace_back("savegame");
 
-        if (MWBase::Environment::get().getStateManager()->characterBegin()
-            != MWBase::Environment::get().getStateManager()->characterEnd())
-            buttons.emplace_back("loadgame");
+        // if (MWBase::Environment::get().getStateManager()->characterBegin()
+        //     != MWBase::Environment::get().getStateManager()->characterEnd())
+        //     buttons.emplace_back("loadgame");
 
-        buttons.emplace_back("options");
+        // buttons.emplace_back("options");
 
-        if (state == MWBase::StateManager::State_NoGame)
-            buttons.emplace_back("credits");
+        // if (state == MWBase::StateManager::State_NoGame)
+        //     buttons.emplace_back("credits");
 
         buttons.emplace_back("exitgame");
 
         // Create new buttons if needed
-        for (std::string_view id : { "return", "newgame", "savegame", "loadgame", "options", "credits", "exitgame" })
+        for (std::string_view id : { "return", "exitgame" })
         {
             if (mButtons.find(id) == mButtons.end())
             {
