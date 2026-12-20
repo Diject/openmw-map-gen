@@ -71,12 +71,16 @@ $artifacts = $artifacts | Where-Object { Test-Path $_ }
 
 Write-Output "Storing symbols..."
 
-$optionalArgs = @()
+$symstoreArgs = @()
 if (-not $SkipCompress) {
-    $optionalArgs += "--compress"
+    $symstoreArgs += "--compress"
 }
 
-symstore-venv\Scripts\symstore $optionalArgs --skip-published .\SymStore @artifacts
+$symstoreArgs += "--skip-published"
+$symstoreArgs += ".\SymStore"
+$symstoreArgs += $artifacts
+
+& .\symstore-venv\Scripts\symstore.exe @symstoreArgs
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Command exited with code $LASTEXITCODE"
 }
