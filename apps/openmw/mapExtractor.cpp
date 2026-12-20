@@ -760,6 +760,8 @@ namespace OMW
         saveWorldMapTextureBlocks(image, mOptions->mTileMapOutput, pixelsPerCell, &blockFiles);
 
         saveWorldMapInfo(mOptions->mTileMapOutput, &blockFiles);
+
+        clearDirectory(mOptions->mTempTileMapOutput, mOptions->mOutputImageFormat);
     }
 
 
