@@ -141,7 +141,7 @@ local layout = {
     props = {
         anchor = util.vector2(0.5, 0.5),
         relativePosition = util.vector2(0.5, 0.5),
-        size = screenSize,
+        relativeSize = util.vector2(1, 1),
     },
     content = ui.content{
         {
