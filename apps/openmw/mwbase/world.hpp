@@ -621,6 +621,8 @@ namespace MWBase
 
         virtual void setMapExtractor(OMW::MapExtractor* mapExtractor) = 0;
         virtual OMW::MapExtractor* getMapExtractor() = 0;
+
+        bool mRenderItems = false;
     };
 }
 

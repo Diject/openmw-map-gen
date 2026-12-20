@@ -131,6 +131,9 @@ namespace OpenMW
         addOption("interior-single-image", bpo::value<bool>()->implicit_value(true)->default_value(false),
             "save each interior map as a single image instead of splitting it into local-map-size chunks");
 
+        addOption("render-game-items", bpo::value<bool>()->implicit_value(true)->default_value(false),
+            "render in-game items on maps, as in vanilla OpenMW (disabled by default in this fork)");
+
         addOption("framerate-limit", bpo::value<int>()->default_value(0),
             "framerate limit");
 

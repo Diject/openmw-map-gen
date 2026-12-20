@@ -48,6 +48,7 @@ namespace OMW
             bool mClearTempData;
             bool mClearOutputDirs;
             bool mInteriorSingleImage;
+            bool mRenderItems;
 
             unsigned int mExistingOptions = 0;
 
@@ -92,6 +93,7 @@ namespace OMW
                 // mOverwriteMaps = programOptions["overwrite-maps"].as<bool>();
                 // mClearTempData = programOptions["clear-temp-data"].as<bool>();
                 mInteriorSingleImage = programOptions["interior-single-image"].as<bool>();
+                mRenderItems = programOptions["render-game-items"].as<bool>();
             }
         };
 

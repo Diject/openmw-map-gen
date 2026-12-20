@@ -1162,6 +1162,7 @@ void OMW::Engine::prepareEngine()
     mWorld->setRandomSeed(mRandomSeed);
     mWindowManager->initUI();
     mLuaManager->initPostLoad();
+    mWorld->mRenderItems = mMapExtractorOptions->mRenderItems;
 
     mMapExtractor = std::make_unique<OMW::MapExtractor>(mWindowManager->getLocalMapRenderer(), mWindowManager->getGlobalMapRenderer());
     mWorld->setMapExtractor(mMapExtractor.get());

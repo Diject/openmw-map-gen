@@ -114,7 +114,7 @@ namespace
         MWPhysics::PhysicsSystem& physics, MWRender::RenderingManager& rendering)
     {
         // Do not add objects to the scene that do not participate in map image rendering
-        if (ptr.getClass().isItem(ptr) || ptr.getClass().isActor())
+        if (!world.mRenderItems && ptr.getClass().isItem(ptr) || ptr.getClass().isActor())
             return;
 
         if (ptr.getRefData().getBaseNode() || physics.getActor(ptr))
