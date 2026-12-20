@@ -326,7 +326,7 @@ namespace SDLUtil
     /// \brief Locks the pointer to the window
     void InputWrapper::setGrabPointer(bool grab)
     {
-        mWantGrab = grab;
+        mWantGrab = false;
         updateMouseSettings();
     }
 
@@ -340,7 +340,7 @@ namespace SDLUtil
 
     void InputWrapper::setMouseVisible(bool visible)
     {
-        mWantMouseVisible = visible;
+        mWantMouseVisible = true;
         updateMouseSettings();
     }
 
