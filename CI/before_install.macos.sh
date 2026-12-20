@@ -4,8 +4,7 @@ DEPS_DIR="/tmp"
 
 source ./CI/macos/deps_versions.sh
 
-brew tap --repair
-brew update --quiet
+export HOMEBREW_NO_AUTO_UPDATE=1
 
 brew install curl p7zip
 
