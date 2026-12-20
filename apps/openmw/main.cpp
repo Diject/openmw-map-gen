@@ -7,6 +7,7 @@
 #include <components/platform/platform.hpp>
 #include <components/version/version.hpp>
 #include <components/settings/values.hpp>
+#include <components/sdlutil/vsyncmode.hpp>
 
 #include "mwgui/debugwindow.hpp"
 
@@ -25,6 +26,7 @@
 extern "C" __declspec(dllexport) DWORD AmdPowerXpressRequestHighPerformance = 0x00000001;
 #endif
 
+#include <algorithm>
 #include <filesystem>
 
 #if (defined(__APPLE__) || defined(__linux) || defined(__unix) || defined(__posix))
@@ -77,6 +79,8 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
     Settings::video().mResolutionX.set(640);
     Settings::video().mResolutionY.set(480);
     Settings::video().mGamma.set(1.f);
+    Settings::video().mVsyncMode.set(SDLUtil::VSyncMode::Disabled);
+    Settings::video().mFramerateLimit.set((std::max)(0.f, static_cast<float>(variables["framerate-limit"].as<int>())));
     Settings::postProcessing().mEnabled.set(false);
     Settings::terrain().mDistantTerrain.set(false);
     Settings::cells().mPreloadEnabled.set(false);
