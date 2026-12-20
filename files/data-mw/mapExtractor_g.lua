@@ -19,7 +19,7 @@ local timeFromLast
 local lastTimestamp
 local tm = core.getRealTime()
 
-print("Cell number: ", cellCount)
+print("Number of cells: ", cellCount)
 
 local step = 0
 
@@ -36,7 +36,7 @@ local function startUITimer()
 
         local timeLeftStr
         if timeFromLast then
-            local estimatedTimeLeft = math.max(timeFromLast, 1) / 200 * (currentIndex)
+            local estimatedTimeLeft = math.max(timeFromLast, 1) / 400 * (currentIndex)
             local minutes = math.floor(estimatedTimeLeft / 60)
             local seconds = estimatedTimeLeft % 60
             timeLeftStr = string.format("%d:%02.0f", minutes, seconds)
@@ -96,7 +96,7 @@ local function nextCell()
 
     cellFrameCounter = freeFrameCounter
 
-    if currentIndex % 200 == 0 then
+    if currentIndex % 400 == 0 then
         local currentTime = core.getRealTime()
         if lastTimestamp then
             if not timeFromLast then
