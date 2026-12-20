@@ -592,6 +592,12 @@ if(MYGUI_STATIC)
 endif (MYGUI_STATIC)
 
 if (APPLE)
+    if (BUILD_LAUNCHER)
+        set(MACOS_BUNDLE_EXECUTABLE "openmw-launcher")
+    else ()
+        set(MACOS_BUNDLE_EXECUTABLE "openmw")
+    endif ()
+
     configure_file(${OpenMW_SOURCE_DIR}/files/mac/openmw-Info.plist.in
         "${APP_BUNDLE_DIR}/Contents/Info.plist")
 
