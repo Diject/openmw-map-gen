@@ -55,19 +55,19 @@ namespace OMW
             {
                 if (programOptions.count("world-map-output"))
                 {
-                    mWorldMapOutput = std::filesystem::u8path(Misc::StringUtils::stringToU8String(programOptions["world-map-output"].as<std::string>()));
+                    mWorldMapOutput = std::filesystem::path(Misc::StringUtils::stringToU8String(programOptions["world-map-output"].as<std::string>()));
                     mExistingOptions |= MapExtractorExistingOptionsFlag::EXISTING_OPTION_WORLD_OUTPUT;
                 }
                 else
-                    mWorldMapOutput = std::filesystem::u8path(u8"textures/advanced_world_map/custom");
+                    mWorldMapOutput = std::filesystem::path(u8"textures/advanced_world_map/custom");
 
                 if (programOptions.count("local-map-output"))
                 {
-                    mLocalMapOutput = std::filesystem::u8path(Misc::StringUtils::stringToU8String(programOptions["local-map-output"].as<std::string>()));
+                    mLocalMapOutput = std::filesystem::path(Misc::StringUtils::stringToU8String(programOptions["local-map-output"].as<std::string>()));
                     mExistingOptions |= MapExtractorExistingOptionsFlag::EXISTING_OPTION_LOCAL_OUTPUT;
                 }
                 else
-                    mLocalMapOutput = std::filesystem::u8path(u8"textures/advanced_world_map/local");
+                    mLocalMapOutput = std::filesystem::path(u8"textures/advanced_world_map/local");
 
                 mTileMapOutput = mWorldMapOutput / u8"tilemap";
                 mTempTileMapOutput = mTileMapOutput / u8"temp";

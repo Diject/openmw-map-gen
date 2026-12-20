@@ -432,7 +432,7 @@ namespace OMW
                     std::ostringstream postfix;
                     postfix << " [" << x << "," << y << "]." << mOptions->mOutputImageFormat;
                     std::u8string filename = Misc::StringUtils::stringToU8String(cellId) + Misc::StringUtils::stringToU8String(postfix.str());
-                    auto path = mOptions->mLocalMapOutput / std::filesystem::u8path(filename);
+                    auto path = mOptions->mLocalMapOutput / std::filesystem::path(filename);
                     if (!writeImage(image, path))
                     {
                         Log(Debug::Error) << "Failed to save \"" << path.string() << "\"";
@@ -445,7 +445,7 @@ namespace OMW
         {
             std::u8string filename = Misc::StringUtils::stringToU8String(cellId) + u8"." +
                 Misc::StringUtils::stringToU8String(mOptions->mOutputImageFormat);
-            auto path = mOptions->mLocalMapOutput / std::filesystem::u8path(filename);
+            auto path = mOptions->mLocalMapOutput / std::filesystem::path(filename);
             if (!writeImage(fullImage.get(), path))
             {
                 Log(Debug::Error) << "Failed to save \"" << path.string() << "\"";
@@ -632,7 +632,7 @@ namespace OMW
     {
         drawWorldMapTextureOutline();
 
-        auto path = mOptions->mWorldMapOutput / u8"map.png";
+        auto path = mOptions->mWorldMapOutput / (u8"map." + Misc::StringUtils::stringToU8String(mOptions->mOutputImageFormat));
         if (!writeImage(mGlobalMap->mImage, path))
         {
             Log(Debug::Error) << "Failed to save \"" << path.string() << "\"";
@@ -679,7 +679,7 @@ namespace OMW
         file << "gridY:\n";
         file << "  min: " << gridMinY << "\n";
         file << "  max: " << gridMaxY << "\n";
-        file << "file: \"map.png\"\n";
+        file << "file: \"map." << mOptions->mOutputImageFormat << "\"\n";
         file << "ext: \"." << mOptions->mOutputImageFormat << "\"\n";
         file << "bColor: [" << bColor.x() << ", " << bColor.y() << ", " << bColor.z() << "]\n";
 
