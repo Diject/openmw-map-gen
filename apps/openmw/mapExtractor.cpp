@@ -641,14 +641,14 @@ namespace OMW
         std::list<std::string> blockFiles = {};
         saveWorldMapTextureBlocks(mGlobalMap->mImage, mOptions->mWorldMapOutput, mOptions->mWorldMapPixelsPerCell, &blockFiles);
 
-        saveWorldMapInfo(mOptions->mWorldMapOutput, &blockFiles);
+        saveWorldMapInfo(mOptions->mWorldMapOutput, &blockFiles, mOptions->mWorldMapPixelsPerCell);
 
         mGlobalMap->mImage = nullptr;
         mGlobalMap->mAlphaImage = nullptr;
     }
 
 
-    void MapExtractor::saveWorldMapInfo(const std::filesystem::path& dir, std::list<std::string>* fileNames)
+    void MapExtractor::saveWorldMapInfo(const std::filesystem::path& dir, std::list<std::string>* fileNames, int pixelsPerCell)
     {
         std::filesystem::path path = dir / u8"mapInfo.yaml";
         std::ofstream file(path);
@@ -660,7 +660,6 @@ namespace OMW
         const auto timestamp = std::chrono::duration_cast<std::chrono::seconds>(sClock.time_since_epoch()).count();
         const int width = mGlobalMap->mWidth;
         const int height = mGlobalMap->mHeight;
-        const int pixelsPerCell = mOptions->mWorldMapPixelsPerCell;
         const int gridMinX = mGlobalMap->mMinX;
         const int gridMinY = mGlobalMap->mMinY;
         const int gridMaxX = mGlobalMap->mMaxX;
@@ -759,7 +758,7 @@ namespace OMW
         std::list<std::string> blockFiles = {};
         saveWorldMapTextureBlocks(image, mOptions->mTileMapOutput, pixelsPerCell, &blockFiles);
 
-        saveWorldMapInfo(mOptions->mTileMapOutput, &blockFiles);
+        saveWorldMapInfo(mOptions->mTileMapOutput, &blockFiles, pixelsPerCell);
 
         clearDirectory(mOptions->mTempTileMapOutput, mOptions->mOutputImageFormat);
     }

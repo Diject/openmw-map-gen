@@ -146,7 +146,7 @@ namespace OMW
         void saveWorldMapTextureBlocks(const osg::ref_ptr<osg::Image>& fullImage, const std::filesystem::path& dir,
             const int pixelsPerCell, std::list<std::string>* fileNames);
         void drawWorldMapTextureOutline();
-        void saveWorldMapInfo(const std::filesystem::path& dir, std::list<std::string>* fileNames);
+        void saveWorldMapInfo(const std::filesystem::path& dir, std::list<std::string>* fileNames, int pixelsPerCell);
         void buildAndSaveTilemapTexture();
         bool saveCellTexture(MWWorld::CellStore* cell);
         unsigned char getHeightAdjustedAlpha(float x, float y, const MWPhysics::RayCastingInterface* rayCasting,
