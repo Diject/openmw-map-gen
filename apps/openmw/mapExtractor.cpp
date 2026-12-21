@@ -383,49 +383,41 @@ namespace OMW
                 int sy = y * segmentSize;
                 bool hasOpaque = false;
 
-                for (int px = 0; px < segmentSize; px++)
-                {
-                    for (int py = 0; py < segmentSize; py++)
+                [&]() {
+                    for (int px = 0; px < segmentSize; px++)
                     {
-                        unsigned char* imPx = image->data(px, py);
-
-                        unsigned char r = imPx[0];
-                        unsigned char g = imPx[1];
-                        unsigned char b = imPx[2];
-                        unsigned char a = imPx[3];
-
-                        // remove background with water
-                        if (a > alphaThreshold)
+                        for (int py = 0; py < segmentSize; py++)
                         {
-                            a = 255;
-                            hasOpaque = true;
-                        }
-                        else
-                        {
-                            r = g = b = 0;
-                            a = 0;
-                        }
+                            unsigned char* imPx = image->data(px, py);
 
-                        if (fdata != nullptr)
-                        {
-                            int dx = sx + px;
-                            int dy = sy + py;
+                            unsigned char r = imPx[0];
+                            unsigned char g = imPx[1];
+                            unsigned char b = imPx[2];
+                            unsigned char a = imPx[3];
 
-                            unsigned char* dp = fdata + (dy * fullWidth + dx) * 4;
-                            dp[0] = r;
-                            dp[1] = g;
-                            dp[2] = b;
-                            dp[3] = a;
-                        }
-                        else
-                        {
-                            imPx[0] = r;
-                            imPx[1] = g;
-                            imPx[2] = b;
-                            imPx[3] = a;
+                            if (a > alphaThreshold)
+                            {
+                                hasOpaque = true;
+                            }
+
+                            if (fdata != nullptr)
+                            {
+                                int dx = sx + px;
+                                int dy = sy + py;
+
+                                unsigned char* dp = fdata + (dy * fullWidth + dx) * 4;
+                                dp[0] = r;
+                                dp[1] = g;
+                                dp[2] = b;
+                                dp[3] = a;
+                            }
+                            else if (hasOpaque)
+                            {
+                                return;
+                            }
                         }
                     }
-                }
+                }();
 
                 if (fdata == nullptr && hasOpaque)
                 {

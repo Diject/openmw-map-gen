@@ -62,12 +62,14 @@ namespace MWRender
     {
     public:
         LocalMapAlphaRenderToTexture(osg::ref_ptr<osg::Program> shaderProgram, int res, osg::Texture* colorTexture,
-            osg::Texture* depthTexture);
+            osg::Texture* depthTexture, osg::Texture* waterTexture, osg::Texture* waterDepthTexture);
 
         void setDefaults(osg::Camera* camera) override;
 
         osg::ref_ptr<osg::Texture> mColorTexture;
         osg::ref_ptr<osg::Texture> mDepthTexture;
+        osg::ref_ptr<osg::Texture> mWaterTexture;
+        osg::ref_ptr<osg::Texture> mWaterDepthTexture;
         osg::ref_ptr<osg::Geometry> mFullscreenGeometry;
         bool mActive = true;
     };
@@ -76,7 +78,7 @@ namespace MWRender
     {
     public:
         LocalMapRenderToTexture(osg::Node* sceneRoot, int res, int mapWorldSize, float x, float y,
-            const osg::Vec3d& upVector, float zmin, float zmax);
+            const osg::Vec3d& upVector, float zmin, float zmax, unsigned int cullMask);
 
         void setDefaults(osg::Camera* camera) override;
 
@@ -84,6 +86,8 @@ namespace MWRender
         osg::Matrix mProjectionMatrix;
         osg::Matrix mViewMatrix;
         osg::ref_ptr<osg::Node> mAlphaRTT;
+        osg::ref_ptr<LocalMapRenderToTexture> mWaterRTT;
+        unsigned int mCullMask;
         bool mActive;
     };
 
@@ -130,16 +134,22 @@ namespace MWRender
             #version 120
             uniform sampler2D colorMap;
             uniform sampler2D depthMap;
+            uniform sampler2D waterMap;
+            uniform sampler2D waterDepthMap;
             uniform int reversedZ;
             varying vec2 uv;
             void main()
             {
                 vec3 color = texture2D(colorMap, uv).rgb;
                 float depth = texture2D(depthMap, uv).r;
-                float alpha = reversedZ != 0 ? depth : 1.0 - depth;
-                if ((reversedZ != 0 && depth <= 0.000001) || (reversedZ == 0 && depth >= 0.999999))
-                    alpha = 0.0;
-                gl_FragColor = vec4(color, clamp(alpha, 0.0, 1.0));
+                vec4 water = texture2D(waterMap, uv);
+                float waterDepth = texture2D(waterDepthMap, uv).r;
+                bool hasObject = reversedZ != 0 ? depth > 0.000001 : depth < 0.999999;
+                bool waterAbove = reversedZ != 0 ? waterDepth > depth + 0.000001 : waterDepth < depth - 0.000001;
+                if (!waterAbove)
+                    water.a = 0.0;
+                vec3 col = mix(color, water.rgb, water.a);
+                gl_FragColor = hasObject ? vec4(col, 1.0) : vec4(0.0, 0.0, 0.0, 0.0);
             }
         )"));
     }
@@ -150,6 +160,8 @@ namespace MWRender
         {
             if (rtt->mAlphaRTT)
                 mRoot->removeChild(rtt->mAlphaRTT.get());
+            if (rtt->mWaterRTT)
+                mRoot->removeChild(rtt->mWaterRTT.get());
             mRoot->removeChild(rtt);
         }
     }
@@ -229,7 +241,11 @@ namespace MWRender
     {
         int mapWorldSize = static_cast<int>(static_cast<float>(mMapWorldSize) / mScale);
 
-        auto rttNode = new LocalMapRenderToTexture(mSceneRoot, mMapResolution, mapWorldSize, left, top, upVector, zmin, zmax);
+        unsigned int cullMask = Mask_Scene | Mask_Terrain | Mask_Object | Mask_Static;
+        if (!useRGBA)
+            cullMask |= Mask_SimpleWater;
+
+        auto rttNode = new LocalMapRenderToTexture(mSceneRoot, mMapResolution, mapWorldSize, left, top, upVector, zmin, zmax, cullMask);
         mLocalMapRTTs.emplace_back(rttNode);
 
         mRoot->addChild(mLocalMapRTTs.back());
@@ -250,8 +266,28 @@ namespace MWRender
             depth->setWriteMask(true);
             captureStateSet->setAttributeAndModes(depth, osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE);
 
-            auto* alphaRTT = new LocalMapAlphaRenderToTexture(mAlphaShaderProgram, mMapResolution, colorTexture,
-                mLocalMapRTTs.back()->getDepthTexture(nullptr));
+            rttNode->mWaterRTT = new LocalMapRenderToTexture(mSceneRoot, mMapResolution, mapWorldSize, left, top,
+                upVector, zmin, zmax, Mask_Scene | Mask_SimpleWater);
+            rttNode->mWaterRTT->setColorBufferInternalFormat(GL_RGBA);
+            mRoot->addChild(rttNode->mWaterRTT);
+
+            osg::Texture* depthTexture = rttNode->getDepthTexture(nullptr);
+            depthTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::NEAREST);
+            depthTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::NEAREST);
+            osg::Texture* waterTexture = rttNode->mWaterRTT->getColorTexture(nullptr);
+            osg::Texture* waterDepthTexture = rttNode->mWaterRTT->getDepthTexture(nullptr);
+            waterDepthTexture->setFilter(osg::Texture::MIN_FILTER, osg::Texture::NEAREST);
+            waterDepthTexture->setFilter(osg::Texture::MAG_FILTER, osg::Texture::NEAREST);
+
+            osg::Camera* waterCamera = rttNode->mWaterRTT->getCamera(nullptr);
+            osg::StateSet* waterStateSet = waterCamera->getOrCreateStateSet();
+            waterStateSet->setMode(GL_BLEND, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
+            osg::ref_ptr<SceneUtil::AutoDepth> waterDepth = new SceneUtil::AutoDepth;
+            waterDepth->setWriteMask(true);
+            waterStateSet->setAttributeAndModes(waterDepth, osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE);
+
+            auto* alphaRTT = new LocalMapAlphaRenderToTexture(
+                mAlphaShaderProgram, mMapResolution, colorTexture, depthTexture, waterTexture, waterDepthTexture);
             rttNode->mAlphaRTT = alphaRTT;
             mRoot->addChild(alphaRTT);
 
@@ -361,6 +397,8 @@ namespace MWRender
             {
                 if ((*it)->mAlphaRTT)
                     mRoot->removeChild((*it)->mAlphaRTT.get());
+                if ((*it)->mWaterRTT)
+                    mRoot->removeChild((*it)->mWaterRTT.get());
                 mRoot->removeChild(*it);
                 it = mLocalMapRTTs.erase(it);
             }
@@ -850,9 +888,10 @@ namespace MWRender
     }
 
     LocalMapRenderToTexture::LocalMapRenderToTexture(osg::Node* sceneRoot, int res, int mapWorldSize, float x, float y,
-        const osg::Vec3d& upVector, float zmin, float zmax)
+        const osg::Vec3d& upVector, float zmin, float zmax, unsigned int cullMask)
         : RTTNode(res, res, 0, false, 0, StereoAwareness::Unaware_MultiViewShaders, shouldAddMSAAIntermediateTarget())
         , mSceneRoot(sceneRoot)
+        , mCullMask(cullMask)
         , mActive(true)
     {
         setNodeMask(Mask_RenderToTexture);
@@ -871,10 +910,13 @@ namespace MWRender
     }
 
     LocalMapAlphaRenderToTexture::LocalMapAlphaRenderToTexture(osg::ref_ptr<osg::Program> shaderProgram, int res,
-            osg::Texture* colorTexture, osg::Texture* depthTexture)
+            osg::Texture* colorTexture, osg::Texture* depthTexture, osg::Texture* waterTexture,
+            osg::Texture* waterDepthTexture)
         : RTTNode(res, res, 0, false, 1, StereoAwareness::Unaware_MultiViewShaders, false)
         , mColorTexture(colorTexture)
         , mDepthTexture(depthTexture)
+        , mWaterTexture(waterTexture)
+        , mWaterDepthTexture(waterDepthTexture)
         , mFullscreenGeometry(new osg::Geometry)
     {
         setNodeMask(Mask_RenderToTexture);
@@ -899,8 +941,12 @@ namespace MWRender
         stateset->setAttributeAndModes(shaderProgram, osg::StateAttribute::ON);
         stateset->setTextureAttributeAndModes(0, mColorTexture, osg::StateAttribute::ON);
         stateset->setTextureAttributeAndModes(1, mDepthTexture, osg::StateAttribute::ON);
+        stateset->setTextureAttributeAndModes(2, mWaterTexture, osg::StateAttribute::ON);
+        stateset->setTextureAttributeAndModes(3, mWaterDepthTexture, osg::StateAttribute::ON);
         stateset->addUniform(new osg::Uniform("colorMap", 0));
         stateset->addUniform(new osg::Uniform("depthMap", 1));
+        stateset->addUniform(new osg::Uniform("waterMap", 2));
+        stateset->addUniform(new osg::Uniform("waterDepthMap", 3));
         stateset->addUniform(new osg::Uniform("reversedZ", SceneUtil::AutoDepth::isReversed() ? 1 : 0));
         stateset->setMode(GL_BLEND, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
         stateset->setMode(GL_DEPTH_TEST, osg::StateAttribute::OFF | osg::StateAttribute::OVERRIDE);
@@ -937,9 +983,9 @@ namespace MWRender
         camera->setClearMask(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
         camera->setRenderOrder(osg::Camera::PRE_RENDER);
 
-        camera->setCullMask(Mask_Scene | Mask_SimpleWater | Mask_Terrain | Mask_Object | Mask_Static);
-        camera->setCullMaskLeft(Mask_Scene | Mask_SimpleWater | Mask_Terrain | Mask_Object | Mask_Static);
-        camera->setCullMaskRight(Mask_Scene | Mask_SimpleWater | Mask_Terrain | Mask_Object | Mask_Static);
+        camera->setCullMask(mCullMask);
+        camera->setCullMaskLeft(mCullMask);
+        camera->setCullMaskRight(mCullMask);
         camera->setNodeMask(Mask_RenderToTexture);
         camera->setProjectionMatrix(mProjectionMatrix);
         camera->setViewMatrix(mViewMatrix);
