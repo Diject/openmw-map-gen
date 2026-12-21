@@ -7,6 +7,14 @@ In the course of years many people have contributed to the project.
 If you feel your name is missing from this list, please add it to `AUTHORS.md`.
 
 
+Map Extractor
+----
+
+This repository is a fork of OpenMW made by Diject.
+
+The DDS saving implementation is based on [save_dds](https://github.com/Pintea/save_dds) by Pintea (MIT license).
+
+
 Programmers
 -----------
 
