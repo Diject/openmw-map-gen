@@ -650,12 +650,12 @@ namespace OMW
 
         const auto sClock = std::chrono::system_clock::now();
         const auto timestamp = std::chrono::duration_cast<std::chrono::seconds>(sClock.time_since_epoch()).count();
-        const int width = mGlobalMap->mWidth;
-        const int height = mGlobalMap->mHeight;
         const int gridMinX = mGlobalMap->mMinX;
         const int gridMinY = mGlobalMap->mMinY;
         const int gridMaxX = mGlobalMap->mMaxX;
         const int gridMaxY = mGlobalMap->mMaxY;
+        const int width = (gridMaxX - gridMinX + 1) * pixelsPerCell;
+        const int height = (gridMaxY - gridMinY + 1) * pixelsPerCell;
         const auto bColor = mGlobalMap->mWaterColor;
 
         file << "version: 2\n";
