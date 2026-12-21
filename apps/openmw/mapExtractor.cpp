@@ -253,7 +253,7 @@ namespace OMW
             return false;
 
         std::ostringstream filename;
-        filename << "(" << gridX << "," << gridY << ").dds";
+        filename << "(" << gridX << "," << gridY << ")." << mOptions->mOutputImageFormat;
         auto path = mOptions->mLocalMapOutput / Misc::StringUtils::stringToU8String(filename.str());
         if (!writeImage(image, path))
         {
