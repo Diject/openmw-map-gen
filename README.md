@@ -24,7 +24,7 @@ It was created for the [Advanced World Map](https://www.nexusmods.com/morrowind/
 ## Usage
 
 1. Select the desired content files in the original OpenMW launcher.
-2. Run this fork's `openmw.exe`, with or without command line options.
+2. Run this fork's `openmw` executable, with or without command line options.
 3. Follow the prompts, if any appear.
 
 
