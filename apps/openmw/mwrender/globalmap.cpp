@@ -330,6 +330,7 @@ namespace MWRender
         mWaterColor = colorLut->getColor(0, 0);
         mWaterColor[3] = 0.f;
         mOutlineColor = colorLut->getColor(255, 0);
+        float div = static_cast<float>(factor * factor);
 
         for (int grX = mMinX; grX <= mMaxX; grX++)
         {
@@ -351,6 +352,7 @@ namespace MWRender
 
                             if (factor > 1)
                             {
+                                float sm = 0;
                                 for (int fx = 0; fx < factor; fx++)
                                 {
                                     for (int fy = 0; fy < factor; fy++)
@@ -359,9 +361,10 @@ namespace MWRender
                                         int vy = y * factor + fx;
 
                                         float h = data->mHeights[vy * 65 + vx];
-                                        height = (h + height) * 0.5f;
+                                        sm += h;
                                     }
                                 }
+                                height = sm / div;
                             }
 
                             height /= 128.f;
