@@ -117,6 +117,11 @@ set(BUILTIN_DATA_FILES
     l10n/OMWShaders/pl.yaml
 
     builtin.omwscripts
+
+    scripts/omw/console/global.lua
+    scripts/omw/console/local.lua
+    scripts/omw/console/player.lua
+    scripts/omw/console/menu.lua
     
     shaders/adjustments.omwfx
     shaders/bloomlinear.omwfx
