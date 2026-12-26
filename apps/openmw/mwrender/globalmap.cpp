@@ -24,6 +24,7 @@
 #include <components/sceneutil/workqueue.hpp>
 
 #include <components/vfs/pathutil.hpp>
+#include <components/vfs/manager.hpp>
 
 #include <components/esm3/globalmap.hpp>
 #include <components/esm3/loadland.hpp>
@@ -311,8 +312,10 @@ namespace MWRender
 
         // Load color LUT texture
         constexpr VFS::Path::NormalizedView colorLutPath("textures/omw_map_color_palette.dds");
+        constexpr VFS::Path::NormalizedView meColorLutPath("textures/mapextractor_map_color_palette.dds");
         auto resourceSystem = MWBase::Environment::get().getResourceSystem();
-        osg::ref_ptr<osg::Image> colorLut = resourceSystem->getImageManager()->getImage(colorLutPath);
+        osg::ref_ptr<osg::Image> colorLut = resourceSystem->getImageManager()->getImage(
+            resourceSystem->getVFS()->exists(colorLutPath) ? colorLutPath : meColorLutPath);
 
         // Validate LUT dimensions
         if (!colorLut || colorLut->s() != 256 || colorLut->t() != 1)

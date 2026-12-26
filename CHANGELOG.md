@@ -1,5 +1,6 @@
 V12:
 - Synced with the latest OpenMW 0.52 changes.
+- Added support for a custom world map color palette texture.
 - Added the launch parameter --map-downscale-mode to select pixel sampling for world and tile map downscaling: 0 - single source pixel; 1 - average area color (default: 0).
 
 V11:
