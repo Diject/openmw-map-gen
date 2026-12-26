@@ -285,7 +285,7 @@ namespace MWRender
     }
 
 
-    void GlobalMap::buildImage(const int factor)
+    void GlobalMap::buildImage(const int factor, const bool averageDownscale)
     {
         const MWWorld::ESMStore& esmStore = *MWBase::Environment::get().getESMStore();
         const auto landStore = esmStore.get<ESM::Land>();
@@ -350,7 +350,7 @@ namespace MWRender
 
                             float height = data->mHeights[y * factor * 65 + x * factor];
 
-                            if (factor > 1)
+                            if (factor > 1 && averageDownscale)
                             {
                                 float sm = 0;
                                 for (int fx = 0; fx < factor; fx++)

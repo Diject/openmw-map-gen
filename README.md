@@ -49,6 +49,9 @@ Command line options
                                             disabled)
       --world-map-pixelsPerCell arg (=32)   pixel size for one cell on the world map
                                             texture. [1-64]. Default: 32
+      --map-downscale-mode arg (=0)         pixel sampling mode for world and tile map
+                                            downscaling (0 - single source pixel, 1 -
+                                            average area color). Default: 0
       --world-map-border arg (=2)           border size around territories above 0
                                             on the world map texture. 0 - disabled.
                                             Default: 2

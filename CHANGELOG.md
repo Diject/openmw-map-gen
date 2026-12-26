@@ -1,3 +1,6 @@
+V12:
+- Added the launch parameter --map-downscale-mode to select pixel sampling for world and tile map downscaling: 0 - single source pixel; 1 - average area color (default: 0).
+
 V11:
 - Completely rewritten from scratch based on OpenMW 0.52.
 - Improved performance and texture edge quality.

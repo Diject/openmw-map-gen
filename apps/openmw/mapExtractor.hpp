@@ -44,6 +44,7 @@ namespace OMW
             int mWorldMapPixelsPerCell;
             int mWorldMapBorder;
             int mLocalMapSize;
+            int mMapDownscaleMode;
             // bool mOverwriteMaps;
             bool mClearTempData;
             bool mClearOutputDirs;
@@ -90,6 +91,7 @@ namespace OMW
                 mWorldMapPixelsPerCell = std::bit_ceil(static_cast<unsigned int>((std::clamp(programOptions["world-map-pixelsPerCell"].as<int>(), 1, 64))));
                 mWorldMapBorder = programOptions["world-map-border"].as<int>();
                 mLocalMapSize = std::bit_ceil(static_cast<unsigned int>((std::clamp(programOptions["local-map-size"].as<int>(), 8, 8192))));
+                mMapDownscaleMode = programOptions["map-downscale-mode"].as<int>();
                 // mOverwriteMaps = programOptions["overwrite-maps"].as<bool>();
                 // mClearTempData = programOptions["clear-temp-data"].as<bool>();
                 mInteriorSingleImage = programOptions["interior-single-image"].as<bool>();
@@ -132,6 +134,7 @@ namespace OMW
         int mIterations;
         int mWaitFrames;
         bool mUsesAdvWMapPath;
+        bool mAverageDownscale;
 
         osg::ref_ptr<osgDB::Options> mOSGoptions;
 
