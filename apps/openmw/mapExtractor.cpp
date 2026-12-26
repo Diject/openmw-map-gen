@@ -201,14 +201,13 @@ namespace OMW
         const float padding = step / 2.f;
         const float xOffset = static_cast<float>(gridX) * cellSize;
         const float yOffset = static_cast<float>(gridY) * cellSize;
+        const int div = factor * factor;
 
         for (int imX = 0; imX < imageSize; imX++)
         {
             for (int imY = 0; imY < imageSize; imY++)
             {
-                unsigned char r = 0, g = 0, b = 0;
-                unsigned char a = 0;
-    
+                int sumR = 0, sumG = 0, sumB = 0;
                 const int sx = imX * factor;
                 const int sy = imY * factor;
                 for (unsigned int px = sx; px < sx + factor; px++)
@@ -217,11 +216,16 @@ namespace OMW
                     {
                         auto p = image->data(px, py);
 
-                        r = (r + p[0]) / 2;
-                        g = (g + p[1]) / 2;
-                        b = (b + p[2]) / 2;
+                        sumR += p[0];
+                        sumG += p[1];
+                        sumB += p[2];
                     }
                 }
+
+                unsigned char r = static_cast<unsigned char>(std::clamp(sumR / div, 0, 255));
+                unsigned char g = static_cast<unsigned char>(std::clamp(sumG / div, 0, 255));
+                unsigned char b = static_cast<unsigned char>(std::clamp(sumB / div, 0, 255));
+                unsigned char a = 0;
 
                 const float xPos = xOffset + imX * pxToWorld;
                 const float yPos = yOffset + imY * pxToWorld;
