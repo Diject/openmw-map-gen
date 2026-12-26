@@ -82,7 +82,7 @@ namespace MWRender
 
         void asyncWritePng();
 
-        void buildImage(const int pixelsPerCell);
+        void buildImage(const int factor, const bool averageDownscale);
 
         int mCellSize;
         int mWidth;

@@ -63,6 +63,7 @@ namespace OMW
         , mWaitFrames(0)
         , mIterations(0)
         , mUsesAdvWMapPath(false)
+        , mAverageDownscale(false)
     {}
 
 
@@ -84,7 +85,9 @@ namespace OMW
 
         saveLocalCellDirInfo();
 
-        mGlobalMap->buildImage(64 / mOptions->mWorldMapPixelsPerCell);
+        mAverageDownscale = mOptions->mMapDownscaleMode == 1;
+
+        mGlobalMap->buildImage(64 / mOptions->mWorldMapPixelsPerCell, mAverageDownscale);
         mWorldRequested = true;
 
         mEnabled = true;
@@ -207,25 +210,38 @@ namespace OMW
         {
             for (int imY = 0; imY < imageSize; imY++)
             {
-                int sumR = 0, sumG = 0, sumB = 0;
+                unsigned char r, g, b;
+                unsigned char a = 0;
+
                 const int sx = imX * factor;
                 const int sy = imY * factor;
-                for (unsigned int px = sx; px < sx + factor; px++)
+
+                if (mAverageDownscale)
                 {
-                    for (unsigned int py = sy; py < sy + factor; py++)
+                    int sumR = 0, sumG = 0, sumB = 0;
+                    for (unsigned int px = sx; px < sx + factor; px++)
                     {
-                        auto p = image->data(px, py);
+                        for (unsigned int py = sy; py < sy + factor; py++)
+                        {
+                            auto p = image->data(px, py);
 
-                        sumR += p[0];
-                        sumG += p[1];
-                        sumB += p[2];
+                            sumR += p[0];
+                            sumG += p[1];
+                            sumB += p[2];
+                        }
                     }
-                }
 
-                unsigned char r = static_cast<unsigned char>(std::clamp(sumR / div, 0, 255));
-                unsigned char g = static_cast<unsigned char>(std::clamp(sumG / div, 0, 255));
-                unsigned char b = static_cast<unsigned char>(std::clamp(sumB / div, 0, 255));
-                unsigned char a = 0;
+                    r = static_cast<unsigned char>(std::clamp(sumR / div, 0, 255));
+                    g = static_cast<unsigned char>(std::clamp(sumG / div, 0, 255));
+                    b = static_cast<unsigned char>(std::clamp(sumB / div, 0, 255));
+                }
+                else
+                {
+                    auto p = image->data(sx, sy);
+                    r = p[0];
+                    g = p[1];
+                    b = p[2];
+                }
 
                 const float xPos = xOffset + imX * pxToWorld;
                 const float yPos = yOffset + imY * pxToWorld;

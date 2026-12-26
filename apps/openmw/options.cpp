@@ -122,6 +122,9 @@ namespace OpenMW
         addOption("world-map-pixelsPerCell", bpo::value<int>()->default_value(32),
             "pixel size for one cell on the world map texture. [1-64]. Default: 32");
 
+        addOption("map-downscale-mode", bpo::value<int>()->default_value(0),
+            "pixel sampling mode for world and tile map downscaling (0 - single source pixel, 1 - average area color). Default: 0");
+
         addOption("world-map-border", bpo::value<int>()->default_value(2),
             "border size around territories above 0 on the world map texture. 0 - disabled. Default: 2");
 
