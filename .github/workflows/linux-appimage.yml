@@ -53,8 +53,28 @@ jobs:
     - name: Install into AppDir
       run: cmake --install build --prefix "$GITHUB_WORKSPACE/AppDir/usr/bin"
 
+    - name: Configure OSG plugin discovery
+      run: |
+        test -n "$(find AppDir/usr/bin/lib -maxdepth 2 -name 'osgdb_dds.so' -print -quit)"
+        cat > openmw-AppRun <<'EOF'
+        #!/bin/sh
+        HERE="$(dirname "$(readlink -f "$0")")"
+        OSG_PLUGIN_DIR="$(find "$HERE/usr/bin/lib" -maxdepth 1 -type d -name 'osgPlugins-*' -print -quit)"
+        if [ -z "$OSG_PLUGIN_DIR" ]; then
+          echo "OSG plugin directory not found in AppDir" >&2
+          exit 1
+        fi
+        export OSG_LIBRARY_PATH="$OSG_PLUGIN_DIR${OSG_LIBRARY_PATH:+:$OSG_LIBRARY_PATH}"
+        exec "$HERE/usr/bin/openmw" "$@"
+        EOF
+        chmod +x openmw-AppRun
+        cp openmw-AppRun AppDir/AppRun
+
     - name: Verify installed executable
       run: ./AppDir/usr/bin/openmw --version
+
+    - name: Verify AppRun
+      run: ./AppDir/AppRun --version
 
     - name: Prepare desktop integration
       run: |
@@ -86,6 +106,7 @@ jobs:
           --desktop-file AppDir/usr/share/applications/openmw.desktop \
           --icon-file AppDir/usr/share/icons/hicolor/256x256/apps/openmw.png \
           --executable AppDir/usr/bin/openmw \
+          --custom-apprun openmw-AppRun \
           --output appimage
 
     - name: Upload AppImage
