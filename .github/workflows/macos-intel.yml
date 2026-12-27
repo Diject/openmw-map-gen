@@ -1,0 +1,16 @@
+name: macOS-Intel
+
+on:
+- workflow_dispatch
+
+jobs:
+  MacOS:
+    strategy:
+      fail-fast: true
+      matrix:
+        args:
+          - image: macos-26-intel
+    uses: ./.github/workflows/macos.yml
+    with:
+      image: ${{ matrix.args.image }}
+      build-type: Release
