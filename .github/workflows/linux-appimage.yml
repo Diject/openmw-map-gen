@@ -16,6 +16,9 @@ jobs:
     - name: Install build dependencies
       run: sudo CI/install_debian_deps.sh gcc openmw-deps openmw-deps-dynamic
 
+    - name: Install MyGUI build dependency
+      run: sudo apt-get install -y libfreetype6-dev
+
     - name: Prime ccache
       uses: hendrikmuhs/ccache-action@v1
       with:
